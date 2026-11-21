@@ -2,7 +2,52 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:Nectar.Public.ViewModels"
+             xmlns:components="clr-namespace:Nectar.Public.Views.Components"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="Nectar.Public.Views.LibraryView">
-    Welcome to Library!
+             x:Class="Nectar.Public.Views.LibraryView"
+             x:DataType="vm:LibraryViewModel">
+    
+    
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Header -->
+        <Border Background="#171D25"
+                Padding="24,18">
+            <Grid ColumnDefinitions="*,Auto">
+
+                <TextBlock Text="MY LIBRARY"
+                           FontSize="22"
+                           FontWeight="Bold"
+                           Foreground="#FFFFFF"/>
+
+                <TextBlock Grid.Column="1"
+                           Text="12 Games"
+                           Foreground="#8F98A0"
+                           VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Game library -->
+        <ScrollViewer Grid.Row="1"
+                      Padding="18">
+
+            <ItemsControl ItemsSource="{Binding Games}">
+
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <components:GameCard Margin="8"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+
+            </ItemsControl>
+        </ScrollViewer>
+
+    </Grid>
 </UserControl>

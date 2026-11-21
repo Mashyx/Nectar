@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
-using Nectar.Integrations.Steam.API;
 using Nectar.Public.Views;
+using Nectar.Services.Steam.API;
 
 namespace Nectar.Public.ViewModels;
 

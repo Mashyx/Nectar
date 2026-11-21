@@ -1,5 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
-using Nectar.Integrations.Steam.API;
+using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
 
 namespace Nectar.Integrations.Steam;
@@ -10,8 +10,11 @@ public static class SteamStartupExtensions
         this IServiceCollection services, 
         Action<SteamSettings> configureOptions)
     {
-
+        
         services.Configure<SteamSettings>(configureOptions);
+
+        services.AddSingleton<HttpClient>();
+        services.AddSingleton<SteamIconCacheService>();
         services.AddTransient<ISteamApi, SteamApiService>();
         return services;
     }

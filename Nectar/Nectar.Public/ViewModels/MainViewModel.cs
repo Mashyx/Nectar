@@ -4,9 +4,9 @@ using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
-using Nectar.Integrations.Steam.API;
 using Nectar.Public.Models;
 using Nectar.Public.Views;
+using Nectar.Services.Steam.API;
 
 namespace Nectar.Public.ViewModels;
 

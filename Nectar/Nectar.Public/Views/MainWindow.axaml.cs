@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Nectar.Integrations.Steam.API;
 using Nectar.Public.ViewModels;
 
 namespace Nectar.Public.Views;
