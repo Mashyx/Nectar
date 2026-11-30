@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using Nectar.Domain.Models;
 using Nectar.Public.Models;
 using Nectar.Public.ViewModels.Components;
 using Nectar.Public.Views;
@@ -26,7 +27,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     
     private async Task LoadDataAsync()
     {
-        var games = await _steamApi.GetUserLibrary();
+        List<Game> games = await _steamApi.GetUserLibrary();
         Games = games.Select(game => new GameCardViewModel(game, _iconService, _steamApi)).ToList();
     }
 }

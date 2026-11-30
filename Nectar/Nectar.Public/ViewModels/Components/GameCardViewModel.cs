@@ -1,5 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nectar.Domain.Models;
 using Nectar.Public.Models;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;

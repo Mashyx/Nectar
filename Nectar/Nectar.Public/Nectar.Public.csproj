@@ -43,6 +43,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\Nectar.Domain\Nectar.Domain.csproj" />
       <ProjectReference Include="..\Nectar.Services\Nectar.Services.csproj" />
     </ItemGroup>
 

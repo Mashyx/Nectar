@@ -39,7 +39,7 @@ public class ViewLocator : IDataTemplate
     {
         if (data == null) return false;
 
-        var type = data.GetType();
+        Type? type = data.GetType();
         while (type != null && type != typeof(object))
         {
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ViewModelBase<>))

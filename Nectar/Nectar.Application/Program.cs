@@ -1,7 +1,9 @@
 ﻿using Avalonia;
 using System;
+using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Nectar.Domain;
 using Nectar.Integrations.Steam;
 using Nectar.Public;
 using Nectar.Public.ViewModels;
@@ -14,18 +16,21 @@ public sealed class Program
     private static IServiceProvider? _services;
 
     [STAThread]
-    public static void Main(string[] args)
+    public static async Task Main(string[] args)
     {
-        var configuration = new ConfigurationBuilder()
+        IConfigurationRoot configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
             .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
             .Build();
 
         ServiceCollection services = new();
+        services.AddRepositories();
         services.AddSteamIntegration(configuration.GetSection("SteamSettings").Bind);
         services.AddViewModels();
 
         _services = services.BuildServiceProvider();
+
+        await _services.InitializeCacheAsync();
         
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

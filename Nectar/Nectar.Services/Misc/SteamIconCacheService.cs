@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
@@ -54,7 +55,7 @@ public sealed class SteamIconCacheService
             }
 
             // Open a read stream and construct Avalonia Bitmap
-            await using var stream = File.OpenRead(filePath);
+            await using FileStream stream = File.OpenRead(filePath);
             return new Bitmap(stream);
         }
         catch (OperationCanceledException)
@@ -66,6 +67,8 @@ public sealed class SteamIconCacheService
             return null;
         }
     }
+    
+
     
     public async Task<Bitmap?> GetCardArtworkAsync(
         uint appId,
@@ -80,9 +83,25 @@ public sealed class SteamIconCacheService
             string primaryUrl = preferPortrait
                 ? SteamArtworkUrls.GetLibraryPortraitUrl(appId)
                 : SteamArtworkUrls.GetHeaderUrl(appId);
+            if (appId is 1623730 or 1374490)
+            {
+                Console.WriteLine(primaryUrl);
+            }
 
-            byte[]? bytes = await TryDownloadBytesAsync(primaryUrl, cancellationToken)
-                            ?? await TryDownloadBytesAsync(SteamArtworkUrls.GetHeaderUrl(appId), cancellationToken);
+            byte[]? bytes = await TryDownloadBytesAsync(
+                primaryUrl, cancellationToken);
+
+            if (bytes is null)
+            {
+                string? fallbackUrl = await GetStoreHeaderUrlAsync(
+                    appId, cancellationToken);
+
+                if (fallbackUrl is not null && fallbackUrl != primaryUrl)
+                {
+                    bytes = await TryDownloadBytesAsync(
+                        fallbackUrl, cancellationToken);
+                }
+            }
 
             if (bytes is null)
                 return null;
@@ -92,8 +111,60 @@ public sealed class SteamIconCacheService
             File.Move(tempPath, filePath, overwrite: true);
         }
 
-        await using var stream = File.OpenRead(filePath);
+        await using FileStream stream = File.OpenRead(filePath);
         return Bitmap.DecodeToWidth(stream, preferPortrait ? 240 : 320);
+    }
+    
+    private async Task<string?> GetStoreHeaderUrlAsync(
+        uint appId,
+        CancellationToken cancellationToken = default)
+    {
+        string url =
+            $"https://store.steampowered.com/api/appdetails" +
+            $"?appids={appId}&filters=basic";
+
+        try
+        {
+            using var response = await _httpClient.GetAsync(
+                url, cancellationToken);
+
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            string json = await response.Content.ReadAsStringAsync(
+                cancellationToken);
+
+            using var document = JsonDocument.Parse(json);
+
+            if (!document.RootElement.TryGetProperty(
+                    appId.ToString(), out var app))
+                return null;
+
+            if (!app.TryGetProperty("success", out var success) ||
+                !success.GetBoolean())
+                return null;
+
+            if (!app.TryGetProperty("data", out var data))
+                return null;
+
+            if (!data.TryGetProperty("header_image", out var image))
+                return null;
+
+            return image.GetString();
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (
+            !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     private async Task<byte[]?> TryDownloadBytesAsync(string url, CancellationToken cancellationToken)
@@ -111,7 +182,7 @@ public sealed class SteamIconCacheService
     
     public static class SteamArtworkUrls
     {
-        private const string BaseAppUrl = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
+        private const string BaseAppUrl = "https://cdn.cloudflare.steamstatic.com/steam/apps";
 
         public static string GetHeaderUrl(uint appId) =>
             $"{BaseAppUrl}/{appId}/header.jpg";

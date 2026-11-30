@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using Nectar.Public.Views;
 using Nectar.Services.Steam.API;
+using Steam.Models.SteamCommunity;
 
 namespace Nectar.Public.ViewModels;
 
@@ -29,7 +30,7 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
 
     private async Task LoadDataAsync()
     {
-        var user = await _steamApi.GetPlayerProfile();
+        PlayerSummaryModel user = await _steamApi.GetPlayerProfile();
         UserName = user.Nickname;
     }
 }

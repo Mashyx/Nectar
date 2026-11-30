@@ -1,8 +1,6 @@
 ﻿using Avalonia.Media.Imaging;
-using Nectar.Services.Misc;
-using Steam.Models.SteamCommunity;
 
-namespace Nectar.Public.Models;
+namespace Nectar.Domain.Models;
 
 public class Game
 {

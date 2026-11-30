@@ -1,4 +1,4 @@
-﻿using Nectar.Public.Models;
+﻿using Nectar.Domain.Models;
 using Steam.Models.SteamCommunity;
 
 namespace Nectar.Services.Steam.API;
