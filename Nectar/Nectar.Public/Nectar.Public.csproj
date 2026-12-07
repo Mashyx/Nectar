@@ -28,6 +28,10 @@
           <DependentUpon>BingoView.axaml</DependentUpon>
           <SubType>Code</SubType>
         </Compile>
+        <Compile Update="Views\Sections\GameDetails\GameDetailsView.axaml.cs">
+          <DependentUpon>GameDetailsView.axaml</DependentUpon>
+          <SubType>Code</SubType>
+        </Compile>
         <Compile Update="Views\Sections\Home\HomeView.axaml.cs">
           <DependentUpon>HomeView.axaml</DependentUpon>
           <SubType>Code</SubType>

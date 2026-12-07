@@ -38,5 +38,6 @@ public sealed class Program
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>(() => new App(_services))
             .UsePlatformDetect()
+            .WithInterFont()
             .LogToTrace();
 }

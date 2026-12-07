@@ -1,92 +1,161 @@
-using System.Collections.ObjectModel;
-using Avalonia.Layout;
-using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using Nectar.Domain.Models;
 using Nectar.Public.Models;
 using Nectar.Public.Views;
+using Nectar.Public.Services;
+using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
+using Steam.Models.SteamCommunity;
 
 namespace Nectar.Public.ViewModels;
 
 public partial class MainViewModel : ViewModelBase<MainWindow>
 {
-    [ObservableProperty]
-    private string _toggleIconData = AppIcons.ChevronRight;
-    
-    [ObservableProperty]
-    private HorizontalAlignment _buttonAlignment = HorizontalAlignment.Center;
-    
-    [ObservableProperty]
-    private bool _isPaneOpen = false;
-    
-    [ObservableProperty]
-    private ObservableCollection<NavItem> _navItems = new();
-    
-    [ObservableProperty]
-    private NavItem? _selectedNavItem;
-    
+    private readonly IServiceProvider _serviceProvider;
+    private readonly ISteamApi _steamApi;
+    private readonly SteamIconCacheService _iconCacheService;
+
+    private readonly NavigationItem _homeNavigationItem;
+    private readonly NavigationItem _libraryNavigationItem;
+    private readonly NavigationItem _bingoBoardNavigationItem;
+    private readonly Stack<object> _previousPages = new();
+    private NavigationItem? _activeNavigationItem;
+
     [ObservableProperty]
     private object? _currentPage;
 
-    private ISteamApi _steamApi;
-    private IServiceProvider _serviceProvider;
+    [ObservableProperty]
+    private string _profileName = "Steam";
 
-    public MainViewModel(IServiceProvider serviceProvider, ISteamApi steamApi)
+    [ObservableProperty]
+    private Bitmap? _profileAvatar;
+
+    public IReadOnlyList<NavigationItem> MainNavigationItems { get; }
+    public NavigationItem SettingsNavigationItem { get; }
+
+    public MainViewModel(
+        IServiceProvider serviceProvider,
+        ISteamApi steamApi,
+        SteamIconCacheService iconCacheService,
+        NavigationService navigationService)
     {
-        NavItems = new ObservableCollection<NavItem>
-        {
-            new NavItem 
-            { 
-                Title = "Home", 
-                IconData = AppIcons.Home, 
-                IconColor = Brushes.CornflowerBlue, 
-                TargetPageType = typeof(HomeViewModel) 
-            },
-            new NavItem 
-            { 
-                Title = "Library", 
-                IconData = AppIcons.Library, 
-                IconColor = Brushes.PaleGreen, 
-                TargetPageType = typeof(LibraryViewModel) 
-            },
-            new NavItem 
-            { 
-                Title = "Bingo", 
-                IconData = AppIcons.Bingo, 
-                IconColor = Brushes.LightPink, 
-                TargetPageType = typeof(BingoViewModel) 
-            },
-            new NavItem 
-            { 
-                Title = "Settings", 
-                IconData = AppIcons.Settings, 
-                IconColor = Brushes.MediumPurple, 
-                TargetPageType = typeof(SettingsViewModel) 
-            }
-        };
-
         _serviceProvider = serviceProvider;
         _steamApi = steamApi;
+        _iconCacheService = iconCacheService;
+
+        _homeNavigationItem = new NavigationItem
+        {
+            Title = "Home",
+            Icon = AppIcons.Home,
+            TargetPageType = typeof(HomeViewModel)
+        };
+        _libraryNavigationItem = new NavigationItem
+        {
+            Title = "Library",
+            Icon = AppIcons.Library,
+            TargetPageType = typeof(LibraryViewModel)
+        };
+        _bingoBoardNavigationItem = new NavigationItem
+        {
+            Title = "Bingo board",
+            Icon = AppIcons.BingoBoard,
+            TargetPageType = typeof(BingoViewModel)
+        };
+        SettingsNavigationItem = new NavigationItem
+        {
+            Title = "Settings",
+            Icon = AppIcons.Settings,
+            TargetPageType = typeof(SettingsViewModel)
+        };
+
+        MainNavigationItems = [_homeNavigationItem, _libraryNavigationItem, _bingoBoardNavigationItem];
+
+        navigationService.PageOpened += (_, page) => OpenPage(page);
+        navigationService.BackRequested += (_, _) => GoBack();
+
+        Navigate(_homeNavigationItem);
+        _ = LoadProfileAsync();
+        _ = LoadLibraryCountAsync();
     }
 
     [RelayCommand]
-    private void TogglePane() => IsPaneOpen = !IsPaneOpen;
-
-    partial void OnSelectedNavItemChanged(NavItem? value)
+    private void Navigate(NavigationItem navigationItem)
     {
-        if (value?.TargetPageType != null)
+        if (_activeNavigationItem is not null)
         {
-            CurrentPage = _serviceProvider.GetRequiredService(value.TargetPageType);
+            _activeNavigationItem.IsActive = false;
+        }
+
+        _previousPages.Clear();
+        navigationItem.IsActive = true;
+        _activeNavigationItem = navigationItem;
+        CurrentPage = _serviceProvider.GetRequiredService(navigationItem.TargetPageType);
+    }
+
+    private void OpenPage(object page)
+    {
+        if (CurrentPage is not null)
+        {
+            _previousPages.Push(CurrentPage);
+        }
+
+        CurrentPage = page;
+    }
+
+    private void GoBack()
+    {
+        if (_previousPages.TryPop(out object? previousPage))
+        {
+            CurrentPage = previousPage;
         }
     }
-    
-    partial void OnIsPaneOpenChanged(bool value)
+
+    [RelayCommand]
+    private async Task SyncAsync()
     {
-        ButtonAlignment = ButtonAlignment == HorizontalAlignment.Center 
-            ? HorizontalAlignment.Right 
-            : HorizontalAlignment.Center;
-        ToggleIconData = value ? AppIcons.ChevronLeft : AppIcons.ChevronRight;
+        try
+        {
+            List<Game> games = await _steamApi.GetUserLibrary(forceRefresh: true);
+            _libraryNavigationItem.Count = games.Count;
+
+            if (_activeNavigationItem is not null)
+            {
+                Navigate(_activeNavigationItem);
+            }
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
+    }
+
+    private async Task LoadProfileAsync()
+    {
+        try
+        {
+            PlayerSummaryModel profile = await _steamApi.GetPlayerProfile();
+            ProfileName = profile.Nickname;
+            ProfileAvatar = await _iconCacheService.GetAvatarAsync(profile.AvatarMediumUrl);
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
+    }
+
+    private async Task LoadLibraryCountAsync()
+    {
+        try
+        {
+            List<Game> games = await _steamApi.GetUserLibrary();
+            _libraryNavigationItem.Count = games.Count;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
     }
 }

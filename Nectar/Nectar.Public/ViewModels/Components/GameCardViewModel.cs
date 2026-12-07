@@ -1,57 +1,120 @@
-﻿using Avalonia.Media.Imaging;
+﻿using System.Globalization;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nectar.Domain.Models;
-using Nectar.Public.Models;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
-using Steam.Models.SteamCommunity;
 
 namespace Nectar.Public.ViewModels.Components;
 
 public partial class GameCardViewModel : ObservableObject
 {
-    [ObservableProperty]
-    private string _title = "";
+    private readonly SteamIconCacheService _iconCacheService;
+    private readonly ISteamApi _steamApi;
 
     [ObservableProperty]
-    private string _playtime = "";
-    
-    [ObservableProperty]
-    private string _completionNumbers = "";
+    private Bitmap? _image;
 
-    [ObservableProperty] private Bitmap _image;
+    // Steam lists labels such as "Indie" next to real genres; the card shows a real genre when there is one.
+    private static readonly string[] LabelsThatAreNotGenres = ["Indie", "Free To Play", "Early Access"];
 
     [ObservableProperty]
-    private bool _isSelected;
-
-    private SteamIconCacheService _iconService;
-    private ISteamApi _steamApi;
-    private Game _game;
+    [NotifyPropertyChangedFor(nameof(PrimaryGenre), nameof(Details))]
+    private IReadOnlyList<string> _genres = [];
 
     public GameCardViewModel(Game game, SteamIconCacheService iconCacheService, ISteamApi steamApi)
     {
-        Title = game.Title;
-        Playtime = $"Time Played: {game.Playtime}";
-        CompletionNumbers = $"Achievements: {game.AchievementCount}/{game.TotalAchievements}";
-
-        _game = game;
-        _iconService = iconCacheService;
+        Game = game;
+        _iconCacheService = iconCacheService;
         _steamApi = steamApi;
-        _ =  LoadData();
     }
 
-    private async Task LoadData()
+    public Game Game { get; }
+
+    public string Title => Game.Title;
+    public string Platform => "Steam";
+    public int PlaytimeInMinutes => Game.PlaytimeInMinutes;
+    public int RecentPlaytimeInMinutes => Game.RecentPlaytimeInMinutes;
+
+    public string PlaytimeHours => (PlaytimeInMinutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture);
+    public string PlaytimeText => $"{PlaytimeHours} h played";
+
+    public string PrimaryGenre =>
+        Genres.FirstOrDefault(genre => !LabelsThatAreNotGenres.Contains(genre)) ?? Genres.FirstOrDefault() ?? string.Empty;
+
+    public string Details => string.IsNullOrEmpty(PrimaryGenre) ? PlaytimeText : $"{PrimaryGenre} · {PlaytimeText}";
+
+    public int UnlockedAchievementCount => Game.AchievementCount;
+    public int TotalAchievementCount => Game.TotalAchievements;
+    public bool HasAchievements => TotalAchievementCount > 0;
+
+    public double AchievementProgress =>
+        HasAchievements ? UnlockedAchievementCount * 100.0 / TotalAchievementCount : 0;
+
+    public string AchievementPercentageText => $"{Math.Floor(AchievementProgress):0}%";
+    public string AchievementCountText => $"{UnlockedAchievementCount} / {TotalAchievementCount}";
+
+    public string StatusDetails => HasAchievements ? AchievementCountText : Platform;
+
+    public GameStatus Status
+    {
+        get
+        {
+            if (HasAchievements && UnlockedAchievementCount == TotalAchievementCount)
+                return GameStatus.Completed;
+
+            return PlaytimeInMinutes > 0 ? GameStatus.InProgress : GameStatus.NotStarted;
+        }
+    }
+
+    public string StatusText => Status switch
+    {
+        GameStatus.Completed => "Completed",
+        GameStatus.InProgress => "In progress",
+        _ => "Not started"
+    };
+
+    public bool IsCompleted => Status == GameStatus.Completed;
+    public bool IsInProgress => Status == GameStatus.InProgress;
+    public bool IsNotStarted => Status == GameStatus.NotStarted;
+
+    public async Task LoadDetailsAsync()
     {
         try
         {
-            Image = await _iconService.GetCardArtworkAsync(_game.AppId);
-            CompletionNumbers = $"{await _steamApi.GetUserAchievementsForGame(_game.AppId)}/{await _steamApi.GetTotalAchievementsForGame(_game.AppId)}";
+            Image = await _iconCacheService.GetCardArtworkAsync(Game.AppId);
+
+            SetAchievementCounts(
+                await _steamApi.GetUserAchievementsForGame(Game.AppId),
+                await _steamApi.GetTotalAchievementsForGame(Game.AppId));
+
+            Genres = await _steamApi.GetGenresForGame(Game.AppId);
         }
-        catch (Exception e)
+        catch (Exception exception)
         {
-            Console.WriteLine(e);
+            Console.WriteLine(exception);
         }
     }
+
+    public void SetAchievementCounts(int unlockedCount, int totalCount)
+    {
+        if (Game.AchievementCount == unlockedCount && Game.TotalAchievements == totalCount)
+            return;
+
+        Game.AchievementCount = unlockedCount;
+        Game.TotalAchievements = totalCount;
+
+        OnPropertyChanged(nameof(UnlockedAchievementCount));
+        OnPropertyChanged(nameof(TotalAchievementCount));
+        OnPropertyChanged(nameof(HasAchievements));
+        OnPropertyChanged(nameof(AchievementProgress));
+        OnPropertyChanged(nameof(AchievementPercentageText));
+        OnPropertyChanged(nameof(AchievementCountText));
+        OnPropertyChanged(nameof(StatusDetails));
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(IsCompleted));
+        OnPropertyChanged(nameof(IsInProgress));
+        OnPropertyChanged(nameof(IsNotStarted));
+        OnPropertyChanged(nameof(Status));
+    }
 }
-
-

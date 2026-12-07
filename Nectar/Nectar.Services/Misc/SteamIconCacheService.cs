@@ -111,10 +111,29 @@ public sealed class SteamIconCacheService
             File.Move(tempPath, filePath, overwrite: true);
         }
 
-        await using FileStream stream = File.OpenRead(filePath);
-        return Bitmap.DecodeToWidth(stream, preferPortrait ? 240 : 320);
+        // Reading and decoding happen off the calling thread so a full library does not freeze the UI.
+        return await Task.Run(() =>
+        {
+            using FileStream stream = File.OpenRead(filePath);
+            return Bitmap.DecodeToWidth(stream, preferPortrait ? 240 : 320);
+        }, cancellationToken);
     }
     
+    public async Task<Bitmap?> GetAvatarAsync(
+        string? avatarUrl,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(avatarUrl))
+            return null;
+
+        byte[]? bytes = await TryDownloadBytesAsync(avatarUrl, cancellationToken);
+        if (bytes is null)
+            return null;
+
+        using MemoryStream stream = new(bytes);
+        return new Bitmap(stream);
+    }
+
     private async Task<string?> GetStoreHeaderUrlAsync(
         uint appId,
         CancellationToken cancellationToken = default)
