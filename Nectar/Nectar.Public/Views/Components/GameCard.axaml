@@ -1,0 +1,71 @@
+﻿<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="clr-namespace:Nectar.Public.ViewModels.Components"
+    x:Class="Nectar.Public.Views.Components.GameCard"
+    x:DataType="vm:GameCardViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="Border.game-card">
+            <Setter Property="Background" Value="#171D25"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Opacity" Value="0.9"/>
+        </Style>
+
+        <Style Selector="Border.game-card:pointerover">
+            <Setter Property="Opacity" Value="1"/>
+            <Setter Property="Background" Value="#263647"/>
+        </Style>
+
+        <Style Selector="Border.game-card.selected">
+            <Setter Property="Background" Value="#263F55"/>
+            <Setter Property="BorderBrush" Value="#66C0F4"/>
+            <Setter Property="BorderThickness" Value="0,0,0,3"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Classes="game-card"
+            Classes.selected="{Binding IsSelected}"
+            Width="230"
+            CornerRadius="6"
+            ClipToBounds="True">
+
+
+        <StackPanel Spacing="0">
+
+            <!-- Game artwork -->
+            <Grid Height="108">
+                <Image Source="{Binding Image}"
+                       Stretch="UniformToFill"/>
+                
+            </Grid>
+
+            <!-- Game title and details -->
+            <StackPanel Margin="11,9,11,11"
+                        Spacing="5">
+
+                <TextBlock Text="{Binding Title}"
+                           FontSize="14"
+                           FontWeight="SemiBold"
+                           Foreground="#E5E5E5"
+                           TextTrimming="CharacterEllipsis"/>
+                
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Playtime}"
+                               FontSize="11"
+                               FontWeight="Regular"
+                               Foreground="#E5E5E5"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <TextBlock Grid.Column="1" Text="{Binding CompletionNumbers}"
+                               FontSize="11"
+                               FontWeight="Regular"
+                               Foreground="#E5E5E5"
+                               TextTrimming="CharacterEllipsis"/>
+                </Grid>
+            </StackPanel>
+
+        </StackPanel>
+    </Border>
+</UserControl>
