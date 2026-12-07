@@ -14,7 +14,7 @@ namespace Nectar.Public.ViewModels;
 
 public partial class HomeViewModel : ViewModelBase<HomeView>
 {
-    private const int RecentHuntCount = 6;
+    private const int RecentHuntCount = 3;
     private const int HeroImageDecodeWidth = 1600;
     private const int BingoBoardSize = 5;
 

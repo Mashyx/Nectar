@@ -1,6 +1,15 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+    <!-- Window title bar: the app draws its own branding in the sidebar, so only the caption buttons stay. -->
+    <Style Selector="Panel#PART_TitleTextPanel > TextBlock">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+
+    <Style Selector="Button#PART_FullScreenButton">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+
     <!-- Typography -->
     <Style Selector="TextBlock.page-title">
         <Setter Property="FontSize" Value="28" />

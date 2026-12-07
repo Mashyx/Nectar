@@ -9,7 +9,7 @@
              x:Class="Nectar.Public.Views.GameDetailsView"
              x:DataType="viewModels:GameDetailsViewModel">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="32,24,32,0">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="32,4,32,0">
 
         <Grid ColumnDefinitions="Auto,*">
             <StackPanel Orientation="Horizontal" Spacing="6">

@@ -10,7 +10,7 @@
              x:Class="Nectar.Public.Views.LibraryView"
              x:DataType="viewModels:LibraryViewModel">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="32,28,32,0">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="32,8,32,0">
 
         <StackPanel Spacing="10">
             <TextBlock Classes="page-title" Text="Library" />

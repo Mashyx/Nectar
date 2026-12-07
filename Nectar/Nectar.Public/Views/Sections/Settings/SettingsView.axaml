@@ -9,7 +9,7 @@
              x:DataType="viewModels:SettingsViewModel">
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-        <StackPanel Margin="32,28,32,32" Spacing="28" MaxWidth="760" HorizontalAlignment="Left">
+        <StackPanel Margin="32,8,32,32" Spacing="28" MaxWidth="760" HorizontalAlignment="Left">
 
             <StackPanel Spacing="10">
                 <TextBlock Classes="page-title" Text="Settings" />
