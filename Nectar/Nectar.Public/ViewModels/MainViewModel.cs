@@ -74,6 +74,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         MainNavigationItems = [_homeNavigationItem, _libraryNavigationItem, _bingoBoardNavigationItem];
 
         navigationService.PageOpened += (_, page) => OpenPage(page);
+        navigationService.SectionRequested += (_, pageType) => OpenSection(pageType);
         navigationService.BackRequested += (_, _) => GoBack();
 
         Navigate(_homeNavigationItem);
@@ -93,6 +94,18 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         navigationItem.IsActive = true;
         _activeNavigationItem = navigationItem;
         CurrentPage = _serviceProvider.GetRequiredService(navigationItem.TargetPageType);
+    }
+
+    private void OpenSection(Type pageType)
+    {
+        NavigationItem? navigationItem = MainNavigationItems
+            .Append(SettingsNavigationItem)
+            .FirstOrDefault(item => item.TargetPageType == pageType);
+
+        if (navigationItem is not null)
+        {
+            Navigate(navigationItem);
+        }
     }
 
     private void OpenPage(object page)

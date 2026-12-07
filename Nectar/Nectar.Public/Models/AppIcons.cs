@@ -13,6 +13,8 @@ public static class AppIcons
     public static readonly Geometry Filter = Geometry.Parse("M3 5a1 1 0 0 1 1-1h16a1 1 0 0 1 .78 1.63L15 12.85V19a1 1 0 0 1-.55.9l-4 2A1 1 0 0 1 9 21v-8.15L3.22 5.63A1 1 0 0 1 3 5Zm3.08 1 4.7 5.87a1 1 0 0 1 .22.63v7.88l2-1V12.5a1 1 0 0 1 .22-.63L17.92 6H6.08Z");
     public static readonly Geometry Check = Geometry.Parse("M20.7 5.3a1 1 0 0 1 0 1.4l-11 11a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4L9 15.58 19.3 5.3a1 1 0 0 1 1.4 0Z");
     public static readonly Geometry ArrowLeft = Geometry.Parse("M10.7 5.3a1 1 0 0 1 0 1.4L6.41 11H20a1 1 0 1 1 0 2H6.41l4.3 4.3a1 1 0 0 1-1.42 1.4l-6-6a1 1 0 0 1 0-1.4l6-6a1 1 0 0 1 1.42 0Z");
+    public static readonly Geometry ArrowRight = Geometry.Parse("M13.3 5.3a1 1 0 0 1 1.42 0l6 6a1 1 0 0 1 0 1.4l-6 6a1 1 0 0 1-1.42-1.4l4.3-4.3H4a1 1 0 1 1 0-2h13.59l-4.3-4.3a1 1 0 0 1 0-1.4Z");
+    public static readonly Geometry Plus = Geometry.Parse("M12 4a1 1 0 0 1 1 1v6h6a1 1 0 1 1 0 2h-6v6a1 1 0 1 1-2 0v-6H5a1 1 0 1 1 0-2h6V5a1 1 0 0 1 1-1Z");
     public static readonly Geometry ArrowUpRight = Geometry.Parse("M8 6a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v9a1 1 0 1 1-2 0V8.41l-9.3 9.3a1 1 0 0 1-1.4-1.42L15.58 7H9a1 1 0 0 1-1-1Z");
     public static readonly Geometry Star = Geometry.Parse("M12 2.5l2.94 5.96 6.56.95-4.75 4.63 1.12 6.54L12 17.5l-5.87 3.08 1.12-6.54L2.5 9.41l6.56-.95L12 2.5Z");
     public static readonly Geometry OutlinedDiamond = Geometry.Parse("F0 M12 2.6l9.4 9.4-9.4 9.4L2.6 12 12 2.6Zm0 2.83L5.43 12 12 18.57 18.57 12 12 5.43Z");

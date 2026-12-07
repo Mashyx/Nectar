@@ -2,11 +2,170 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:vm="clr-namespace:Nectar.Public.ViewModels"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
+             xmlns:componentViewModels="clr-namespace:Nectar.Public.ViewModels.Components"
+             xmlns:components="clr-namespace:Nectar.Public.Views.Components"
+             xmlns:models="clr-namespace:Nectar.Public.Models"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="780"
              x:Class="Nectar.Public.Views.HomeView"
-             x:DataType="vm:HomeViewModel">
-    <TextBlock Text="{Binding GetWelcomeMessage}" 
-               VerticalAlignment="Center"
-               IsVisible="True" />
+             x:DataType="viewModels:HomeViewModel">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="32,28,32,32" Spacing="32">
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="page-title" Text="{Binding WelcomeText}" />
+                    <TextBlock Classes="page-subtitle" Text="Your Steam achievements, one category at a time." />
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Theme="{StaticResource PlainButtonTheme}"
+                        Classes="primary-button"
+                        VerticalAlignment="Top"
+                        Command="{Binding OpenBingoBoardCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{x:Static models:AppIcons.Plus}" />
+                        <TextBlock Text="Create a board" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="16">
+
+                <Border Grid.ColumnSpan="2" Classes="home-card" MinHeight="260">
+                    <Grid>
+                        <Image Source="{Binding LastPlayedGameImage}"
+                               Stretch="UniformToFill"
+                               IsVisible="{Binding HasLastPlayedGame}" />
+                        <Border Background="{StaticResource HeroOverlayBrush}" />
+
+                        <StackPanel Margin="28"
+                                    MaxWidth="440"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Bottom"
+                                    Spacing="8"
+                                    IsVisible="{Binding HasLastPlayedGame}">
+                            <TextBlock Classes="section-label"
+                                       Text="LAST PLAYED"
+                                       Foreground="{StaticResource AccentBrush}" />
+                            <TextBlock Classes="home-hero-title" Text="{Binding LastPlayedGame.Title}" />
+                            <TextBlock Classes="home-hero-achievements" Text="{Binding LastPlayedGame.AchievementSummary}" />
+                            <ProgressBar Classes="hero-progress"
+                                         Width="320"
+                                         HorizontalAlignment="Left"
+                                         Value="{Binding LastPlayedGame.AchievementProgress}"
+                                         IsVisible="{Binding LastPlayedGame.HasAchievements}" />
+                            <Button Theme="{StaticResource PlainButtonTheme}"
+                                    Classes="primary-button"
+                                    Margin="0,8,0,0"
+                                    Command="{Binding OpenGameDetailsCommand}"
+                                    CommandParameter="{Binding LastPlayedGame}">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="View achievements" VerticalAlignment="Center" />
+                                    <PathIcon Data="{x:Static models:AppIcons.ArrowRight}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <TextBlock Classes="page-subtitle"
+                                   Text="Loading your library…"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding IsLoading}" />
+                        <TextBlock Classes="page-subtitle"
+                                   Text="No games found in your Steam library yet."
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding HasNoGames}" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="2" Classes="home-card" Padding="22,18">
+                    <StackPanel Spacing="12">
+                        <StackPanel Spacing="4">
+                            <TextBlock Classes="section-label" Text="YOUR ACTIVE BOARD" />
+                            <TextBlock Classes="board-title" Text="{Binding ActiveBoardTitle}" />
+                        </StackPanel>
+
+                        <ItemsControl ItemsSource="{Binding ActiveBoardTiles}" Height="190">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="5" Rows="5" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="componentViewModels:BingoTileViewModel">
+                                    <Border Classes="bingo-tile"
+                                            Classes.completed="{Binding IsCompleted}"
+                                            Classes.free-space="{Binding IsFreeSpace}">
+                                        <Panel>
+                                            <Image Source="{Binding Game.Image}"
+                                                   Stretch="UniformToFill"
+                                                   IsVisible="{Binding HasGame}" />
+                                            <PathIcon Data="{x:Static models:AppIcons.Check}"
+                                                      IsVisible="{Binding IsCompleted}" />
+                                            <PathIcon Data="{x:Static models:AppIcons.Star}"
+                                                      IsVisible="{Binding IsFreeSpace}" />
+                                            <PathIcon Data="{x:Static models:AppIcons.Plus}"
+                                                      IsVisible="{Binding IsEmpty}" />
+                                        </Panel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Classes="board-score" Text="{Binding CompletedTileText}" />
+                                <TextBlock Classes="caption"
+                                           Text="tiles complete"
+                                           VerticalAlignment="Bottom"
+                                           Margin="0,0,0,3" />
+                            </StackPanel>
+
+                            <Button Grid.Column="1"
+                                    Theme="{StaticResource PlainButtonTheme}"
+                                    Classes="accent-link"
+                                    VerticalAlignment="Center"
+                                    Command="{Binding OpenBingoBoardCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="Open board" VerticalAlignment="Center" />
+                                    <PathIcon Data="{x:Static models:AppIcons.ArrowRight}" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <StackPanel Spacing="18">
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="section-title" Text="Your recent hunts" />
+                    <TextBlock Classes="page-subtitle"
+                               Text="Track achievement progress across your recently played games." />
+                </StackPanel>
+
+                <ItemsControl ItemsSource="{Binding RecentHunts}" Margin="-8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="componentViewModels:GameCardViewModel">
+                            <Button Theme="{StaticResource PlainButtonTheme}"
+                                    Classes="game-card"
+                                    Margin="8"
+                                    AutomationProperties.Name="{Binding Title}"
+                                    Command="{Binding $parent[UserControl].((viewModels:HomeViewModel)DataContext).OpenGameDetailsCommand}"
+                                    CommandParameter="{Binding}">
+                                <components:RecentHuntCard />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

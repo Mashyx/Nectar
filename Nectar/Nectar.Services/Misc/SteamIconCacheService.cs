@@ -73,6 +73,7 @@ public sealed class SteamIconCacheService
     public async Task<Bitmap?> GetCardArtworkAsync(
         uint appId,
         bool preferPortrait = false,
+        int? decodeWidth = null,
         CancellationToken cancellationToken = default)
     {
         string kind = preferPortrait ? "portrait" : "header";
@@ -115,10 +116,46 @@ public sealed class SteamIconCacheService
         return await Task.Run(() =>
         {
             using FileStream stream = File.OpenRead(filePath);
-            return Bitmap.DecodeToWidth(stream, preferPortrait ? 240 : 320);
+            return Bitmap.DecodeToWidth(stream, decodeWidth ?? (preferPortrait ? 240 : 320));
         }, cancellationToken);
     }
     
+    public async Task<Bitmap?> GetHeroArtworkAsync(
+        uint appId,
+        int decodeWidth,
+        CancellationToken cancellationToken = default)
+    {
+        string filePath = Path.Combine(_cacheDirectory, $"{appId}_hero.jpg");
+        // Not every game has hero artwork; the marker stops a download attempt on every visit.
+        string missingMarkerPath = $"{filePath}.missing";
+
+        if (!File.Exists(filePath) && !File.Exists(missingMarkerPath))
+        {
+            byte[]? bytes = await TryDownloadBytesAsync(
+                SteamArtworkUrls.GetLibraryHeroUrl(appId), cancellationToken);
+
+            if (bytes is null)
+            {
+                await File.WriteAllBytesAsync(missingMarkerPath, [], cancellationToken);
+            }
+            else
+            {
+                string tempPath = $"{filePath}.{Guid.NewGuid():N}.tmp";
+                await File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
+                File.Move(tempPath, filePath, overwrite: true);
+            }
+        }
+
+        if (!File.Exists(filePath))
+            return await GetCardArtworkAsync(appId, decodeWidth: decodeWidth, cancellationToken: cancellationToken);
+
+        return await Task.Run(() =>
+        {
+            using FileStream stream = File.OpenRead(filePath);
+            return Bitmap.DecodeToWidth(stream, decodeWidth);
+        }, cancellationToken);
+    }
+
     public async Task<Bitmap?> GetAvatarAsync(
         string? avatarUrl,
         CancellationToken cancellationToken = default)
