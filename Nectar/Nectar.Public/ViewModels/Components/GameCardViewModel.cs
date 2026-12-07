@@ -15,9 +15,12 @@ public partial class GameCardViewModel : ObservableObject
     [ObservableProperty]
     private Bitmap? _image;
 
+    // Steam lists labels such as "Indie" next to real genres; the card shows a real genre when there is one.
+    private static readonly string[] LabelsThatAreNotGenres = ["Indie", "Free To Play", "Early Access"];
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Details))]
-    private string _genre = string.Empty;
+    [NotifyPropertyChangedFor(nameof(PrimaryGenre), nameof(Details))]
+    private IReadOnlyList<string> _genres = [];
 
     public GameCardViewModel(Game game, SteamIconCacheService iconCacheService, ISteamApi steamApi)
     {
@@ -36,7 +39,10 @@ public partial class GameCardViewModel : ObservableObject
     public string PlaytimeHours => (PlaytimeInMinutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture);
     public string PlaytimeText => $"{PlaytimeHours} h played";
 
-    public string Details => string.IsNullOrEmpty(Genre) ? PlaytimeText : $"{Genre} · {PlaytimeText}";
+    public string PrimaryGenre =>
+        Genres.FirstOrDefault(genre => !LabelsThatAreNotGenres.Contains(genre)) ?? Genres.FirstOrDefault() ?? string.Empty;
+
+    public string Details => string.IsNullOrEmpty(PrimaryGenre) ? PlaytimeText : $"{PrimaryGenre} · {PlaytimeText}";
 
     public int UnlockedAchievementCount => Game.AchievementCount;
     public int TotalAchievementCount => Game.TotalAchievements;
@@ -82,7 +88,7 @@ public partial class GameCardViewModel : ObservableObject
                 await _steamApi.GetUserAchievementsForGame(Game.AppId),
                 await _steamApi.GetTotalAchievementsForGame(Game.AppId));
 
-            Genre = await _steamApi.GetGenreForGame(Game.AppId);
+            Genres = await _steamApi.GetGenresForGame(Game.AppId);
         }
         catch (Exception exception)
         {

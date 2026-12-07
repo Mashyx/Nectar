@@ -9,7 +9,7 @@ public interface ISteamApi
     public Task<List<Game>> GetUserLibrary(bool forceRefresh = false);
     public Task<int> GetUserAchievementsForGame(uint AppId);
     public Task<int>  GetTotalAchievementsForGame(uint AppId);
-    public Task<string> GetGenreForGame(uint appId);
+    public Task<List<string>> GetGenresForGame(uint appId);
 
     /// <summary>Returns the last cached achievements for a game, even when they have expired, or null when none are cached.</summary>
     public Task<GameAchievementSet?> GetCachedGameAchievements(uint appId);

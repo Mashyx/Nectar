@@ -145,8 +145,12 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
 
         switch (eventArguments.PropertyName)
         {
-            case nameof(GameCardViewModel.Genre):
-                AddGenreOption(game.Genre);
+            case nameof(GameCardViewModel.Genres):
+                foreach (string genre in game.Genres)
+                {
+                    AddGenreOption(genre);
+                }
+
                 ApplyFilters();
                 break;
 
@@ -214,7 +218,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             !game.Title.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
             return false;
 
-        if (SelectedGenre is not null && SelectedGenre != AllGenresOption && game.Genre != SelectedGenre)
+        if (SelectedGenre is not null && SelectedGenre != AllGenresOption && !game.Genres.Contains(SelectedGenre))
             return false;
 
         return !ShowOnlyGamesWithAchievements || game.HasAchievements;

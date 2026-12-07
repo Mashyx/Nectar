@@ -237,23 +237,23 @@ public class SteamApiService : ISteamApi
         }
     }
 
-    public async Task<string> GetGenreForGame(uint appId)
+    public async Task<List<string>> GetGenresForGame(uint appId)
     {
         try
         {
             return await _cacheService.GetOrFetchAsync(
-                key: $"genre_{appId}",
+                key: $"genres_{appId}",
                 expiration: TimeSpan.FromDays(30),
                 returnExpiredWhileRefreshing: true,
-                fetch: () => FetchGenreFromStore(appId));
+                fetch: () => FetchGenresFromStore(appId));
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException)
         {
-            return string.Empty;
+            return [];
         }
     }
 
-    private async Task<string> FetchGenreFromStore(uint appId)
+    private async Task<List<string>> FetchGenresFromStore(uint appId)
     {
         string url = $"https://store.steampowered.com/api/appdetails?appids={appId}&filters=genres";
 
@@ -268,19 +268,14 @@ public class SteamApiService : ISteamApi
             data.ValueKind != JsonValueKind.Object ||
             !data.TryGetProperty("genres", out JsonElement genres))
         {
-            return string.Empty;
+            return [];
         }
 
-        List<string> genreNames = genres.EnumerateArray()
+        return genres.EnumerateArray()
             .Select(genre => genre.GetProperty("description").GetString() ?? string.Empty)
             .Where(genreName => genreName.Length > 0)
+            .Distinct()
             .ToList();
-
-        // Steam lists labels such as "Indie" next to real genres, so prefer the first actual genre.
-        string[] labelsThatAreNotGenres = ["Indie", "Free To Play", "Early Access"];
-        return genreNames.FirstOrDefault(genreName => !labelsThatAreNotGenres.Contains(genreName))
-               ?? genreNames.FirstOrDefault()
-               ?? string.Empty;
     }
 
     private Game CreateGameObject(OwnedGameModel ownedGameModel)

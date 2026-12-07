@@ -67,9 +67,9 @@ public partial class GameDetailsViewModel : ViewModelBase<GameDetailsView>
     public ObservableCollection<AchievementViewModel> VisibleAchievements { get; } = [];
 
     public string Details =>
-        string.IsNullOrEmpty(Game.Genre)
+        Game.Genres.Count == 0
             ? $"{Game.PlaytimeHours} hours played"
-            : $"{Game.Genre} · {Game.PlaytimeHours} hours played";
+            : $"{string.Join(", ", Game.Genres)} · {Game.PlaytimeHours} hours played";
 
     public int UnlockedCount => _allAchievements.Count(achievement => achievement.IsUnlocked);
     public int TotalCount => _allAchievements.Count;
