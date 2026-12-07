@@ -8,12 +8,14 @@ namespace Nectar.Integrations.Steam;
 public static class SteamStartupExtensions
 {
     public static IServiceCollection AddSteamIntegration(
-        this IServiceCollection services, 
-        Action<SteamSettings> configureOptions)
+        this IServiceCollection services,
+        Action<SteamSettings> configureDefaultSettings)
     {
-        
-        services.Configure<SteamSettings>(configureOptions);
+        // Values from appsettings.json are only used until the user saves an account on the settings page.
+        SteamSettings defaultSettings = new();
+        configureDefaultSettings(defaultSettings);
 
+        services.AddSingleton(new SteamSettingsStore(defaultSettings));
         services.AddSingleton<CacheService>();
         services.AddSingleton<HttpClient>();
         services.AddSingleton<SteamIconCacheService>();

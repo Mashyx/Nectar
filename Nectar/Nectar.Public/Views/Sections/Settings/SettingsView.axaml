@@ -2,7 +2,142 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="Nectar.Public.Views.SettingsView">
-    Welcome to Settings!
+             xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
+             xmlns:models="clr-namespace:Nectar.Public.Models"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="780"
+             x:Class="Nectar.Public.Views.SettingsView"
+             x:DataType="viewModels:SettingsViewModel">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="32,28,32,32" Spacing="28" MaxWidth="760" HorizontalAlignment="Left">
+
+            <StackPanel Spacing="10">
+                <TextBlock Classes="page-title" Text="Settings" />
+                <TextBlock Classes="page-subtitle"
+                           Text="Connect Nectar to your Steam account to load your library and achievements." />
+            </StackPanel>
+
+            <Border Classes="settings-section">
+                <StackPanel Spacing="22">
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <TextBlock Classes="section-title" Text="Steam account" VerticalAlignment="Center" />
+
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="10"
+                                    IsVisible="{Binding IsConnected}">
+                            <Border Classes="avatar">
+                                <Image Source="{Binding ConnectedAvatar}" Stretch="UniformToFill" />
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Classes="caption" Text="Connected as" />
+                                <TextBlock Classes="field-label" Text="{Binding ConnectedProfileName}" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <TextBlock Grid.Column="1"
+                                   Classes="caption"
+                                   Text="Not connected"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !IsConnected}" />
+                    </Grid>
+
+                    <Border Height="1" Background="{StaticResource DividerBrush}" />
+
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="field-label" Text="1. Steam Web API key" />
+                            <HyperlinkButton Grid.Column="1"
+                                             Classes="external-link"
+                                             NavigateUri="https://steamcommunity.com/dev/apikey">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="Get your key on Steam" />
+                                    <PathIcon Data="{x:Static models:AppIcons.ArrowUpRight}" />
+                                </StackPanel>
+                            </HyperlinkButton>
+                        </Grid>
+                        <TextBlock Classes="field-description"
+                                   Text="Nectar talks to Steam with your own key. Steam asks for a domain name when you request one: any name works, for example localhost." />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox Classes="settings-input"
+                                     Text="{Binding ApiKey}"
+                                     PasswordChar="•"
+                                     RevealPassword="{Binding IsApiKeyVisible}"
+                                     PlaceholderText="Paste your 32 character key" />
+                            <Button Grid.Column="1"
+                                    Theme="{StaticResource PlainButtonTheme}"
+                                    Classes="toolbar-button"
+                                    Content="{Binding ApiKeyVisibilityText}"
+                                    Command="{Binding ToggleApiKeyVisibilityCommand}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="field-label" Text="2. Steam profile" />
+                            <HyperlinkButton Grid.Column="1"
+                                             Classes="external-link"
+                                             NavigateUri="https://steamcommunity.com/my/profile">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="Open my Steam profile" />
+                                    <PathIcon Data="{x:Static models:AppIcons.ArrowUpRight}" />
+                                </StackPanel>
+                            </HyperlinkButton>
+                        </Grid>
+                        <TextBlock Classes="field-description"
+                                   Text="Paste the link to your profile, your custom profile name or your SteamID64." />
+                        <TextBox Classes="settings-input"
+                                 Text="{Binding ProfileText}"
+                                 PlaceholderText="https://steamcommunity.com/id/your-name" />
+                    </StackPanel>
+
+                    <Border Classes="settings-note">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                            <TextBlock Classes="field-description"
+                                       Foreground="{StaticResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Text="Achievements only load when your game details are public in your Steam privacy settings." />
+                            <HyperlinkButton Grid.Column="1"
+                                             Classes="external-link"
+                                             VerticalAlignment="Center"
+                                             NavigateUri="https://steamcommunity.com/my/edit/settings">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="Privacy settings" />
+                                    <PathIcon Data="{x:Static models:AppIcons.ArrowUpRight}" />
+                                </StackPanel>
+                            </HyperlinkButton>
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="primary-button"
+                                AutomationProperties.Name="Save and connect"
+                                Command="{Binding SaveCommand}">
+                            <Panel>
+                                <TextBlock Text="Save and connect"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !SaveCommand.IsRunning}" />
+                                <TextBlock Text="Checking with Steam…"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding SaveCommand.IsRunning}" />
+                            </Panel>
+                        </Button>
+
+                        <TextBlock Grid.Column="1" Classes="field-description"
+                                   Foreground="{StaticResource StatusErrorBrush}"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding ErrorText}"
+                                   IsVisible="{Binding HasErrorText}" />
+                        <TextBlock Grid.Column="1" Classes="field-description"
+                                   Foreground="{StaticResource StatusCompletedBrush}"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding SuccessText}"
+                                   IsVisible="{Binding HasSuccessText}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using Nectar.Domain.Models;
+using Nectar.Integrations.Steam;
 using Nectar.Public.Models;
 using Nectar.Public.Views;
 using Nectar.Public.Services;
@@ -40,7 +41,8 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         IServiceProvider serviceProvider,
         ISteamApi steamApi,
         SteamIconCacheService iconCacheService,
-        NavigationService navigationService)
+        NavigationService navigationService,
+        SteamSettingsStore settingsStore)
     {
         _serviceProvider = serviceProvider;
         _steamApi = steamApi;
@@ -77,7 +79,21 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         navigationService.SectionRequested += (_, pageType) => OpenSection(pageType);
         navigationService.BackRequested += (_, _) => GoBack();
 
-        Navigate(_homeNavigationItem);
+        settingsStore.Changed += (_, _) => LoadAccountData();
+
+        if (settingsStore.HasAccount)
+        {
+            Navigate(_homeNavigationItem);
+            LoadAccountData();
+        }
+        else
+        {
+            Navigate(SettingsNavigationItem);
+        }
+    }
+
+    private void LoadAccountData()
+    {
         _ = LoadProfileAsync();
         _ = LoadLibraryCountAsync();
     }

@@ -21,6 +21,7 @@
     <Color x:Key="StatusInProgressColor">#F7C51E</Color>
     <Color x:Key="StatusCompletedColor">#9AD67F</Color>
     <Color x:Key="StatusNotStartedColor">#8B8C95</Color>
+    <Color x:Key="StatusErrorColor">#F2777A</Color>
 
     <SolidColorBrush x:Key="ApplicationBackgroundBrush" Color="{StaticResource ApplicationBackgroundColor}" />
     <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
@@ -42,6 +43,7 @@
     <SolidColorBrush x:Key="StatusInProgressBrush" Color="{StaticResource StatusInProgressColor}" />
     <SolidColorBrush x:Key="StatusCompletedBrush" Color="{StaticResource StatusCompletedColor}" />
     <SolidColorBrush x:Key="StatusNotStartedBrush" Color="{StaticResource StatusNotStartedColor}" />
+    <SolidColorBrush x:Key="StatusErrorBrush" Color="{StaticResource StatusErrorColor}" />
 
     <SolidColorBrush x:Key="ProgressTrackBrush" Color="#66000000" />
     <SolidColorBrush x:Key="StatusBadgeBrush" Color="#D9101114" />

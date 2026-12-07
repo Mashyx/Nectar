@@ -1,5 +1,5 @@
 ﻿using System.Text.Json;
-using Microsoft.Extensions.Options;
+using System.Text.RegularExpressions;
 using Nectar.Domain.Models;
 using Nectar.Integrations.Steam;
 using Steam.Models;
@@ -12,24 +12,64 @@ namespace Nectar.Services.Steam.API;
 
 public class SteamApiService : ISteamApi
 {
-    private readonly SteamSettings _steamSettings;
+    private readonly SteamSettingsStore _settingsStore;
     private readonly HttpClient _httpClient;
     private readonly CacheService _cacheService;
     private ISteamApi _steamApiImplementation;
 
-    public SteamApiService(IOptions<SteamSettings> settings,HttpClient httpClient, CacheService cacheService)
+    public SteamApiService(SteamSettingsStore settingsStore, HttpClient httpClient, CacheService cacheService)
     {
-        _steamSettings = settings.Value;
+        _settingsStore = settingsStore;
         _httpClient = httpClient;
         _cacheService = cacheService;
     }
+
+    private SteamSettings Settings => _settingsStore.Current;
+
+    public async Task<PlayerSummaryModel?> FindPlayerProfile(string apiKey, ulong userId)
+    {
+        SteamUser webInterface = new SteamWebInterfaceFactory(apiKey).CreateSteamWebInterface<SteamUser>(_httpClient);
+        ISteamWebResponse<PlayerSummaryModel>? response = await webInterface.GetPlayerSummaryAsync(userId);
+        return response?.Data;
+    }
+
+    public async Task<ulong?> ResolveSteamId(string apiKey, string profileText)
+    {
+        string text = profileText.Trim().TrimEnd('/');
+
+        Match profileLink = Regex.Match(text, @"steamcommunity\.com/profiles/(\d{17})", RegexOptions.IgnoreCase);
+        if (profileLink.Success)
+            text = profileLink.Groups[1].Value;
+
+        if (text.Length == 17 && ulong.TryParse(text, out ulong steamId))
+            return steamId;
+
+        Match customLink = Regex.Match(text, @"steamcommunity\.com/id/([^/?#]+)", RegexOptions.IgnoreCase);
+        string customName = customLink.Success ? customLink.Groups[1].Value : text;
+
+        SteamUser webInterface = new SteamWebInterfaceFactory(apiKey).CreateSteamWebInterface<SteamUser>(_httpClient);
+
+        try
+        {
+            ISteamWebResponse<ulong> response = await webInterface.ResolveVanityUrlAsync(customName);
+            return response.Data == 0 ? null : response.Data;
+        }
+        catch (Exception exception) when (exception is not HttpRequestException)
+        {
+            // Steam reports an unknown custom name as an error instead of an empty result.
+            return null;
+        }
+    }
+
+    public Task ClearAccountCache() =>
+        _cacheService.RemoveByKeyPrefixesAsync(["user_library", "user_achievements_", "game_achievements_"]);
 
     public async Task<PlayerSummaryModel> GetPlayerProfile()
     {
         SteamWebInterfaceFactory factory = GetInterfaceFactory();
         SteamUser webInterface = factory.CreateSteamWebInterface<SteamUser>(_httpClient);
         
-        ISteamWebResponse<PlayerSummaryModel> response = await webInterface.GetPlayerSummaryAsync(_steamSettings.UserId);
+        ISteamWebResponse<PlayerSummaryModel> response = await webInterface.GetPlayerSummaryAsync(Settings.UserId);
         return response.Data;
     }
 
@@ -49,7 +89,7 @@ public class SteamApiService : ISteamApi
 
                 ISteamWebResponse<OwnedGamesResultModel> response =
                     await webInterface.GetOwnedGamesAsync(
-                        steamId: _steamSettings.UserId,
+                        steamId: Settings.UserId,
                         includeAppInfo: true,
                         includeFreeGames: true
                     );
@@ -111,7 +151,7 @@ public class SteamApiService : ISteamApi
             ISteamWebResponse<PlayerAchievementResultModel>? response =
                 await userStats.GetPlayerAchievementsAsync(
                     appId,
-                    _steamSettings.UserId);
+                    Settings.UserId);
 
             IReadOnlyCollection<PlayerAchievementModel>? achievements =
                 response?.Data?.Achievements;
@@ -212,7 +252,7 @@ public class SteamApiService : ISteamApi
         try
         {
             ISteamWebResponse<PlayerAchievementResultModel>? response =
-                await userStats.GetPlayerAchievementsAsync(appId, _steamSettings.UserId);
+                await userStats.GetPlayerAchievementsAsync(appId, Settings.UserId);
             return response?.Data?.Achievements ?? [];
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -293,6 +333,6 @@ public class SteamApiService : ISteamApi
 
     private SteamWebInterfaceFactory GetInterfaceFactory()
     {
-        return new SteamWebInterfaceFactory(_steamSettings.ApiKey);
+        return new SteamWebInterfaceFactory(Settings.ApiKey);
     }
 }

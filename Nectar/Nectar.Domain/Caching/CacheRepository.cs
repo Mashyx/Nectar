@@ -26,6 +26,21 @@ public class CacheRepository
                 cancellationToken);
     }
 
+    public async Task DeleteByKeyPrefixesAsync(
+        IReadOnlyCollection<string> keyPrefixes,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _contextFactory
+            .CreateDbContextAsync(cancellationToken);
+
+        foreach (string keyPrefix in keyPrefixes)
+        {
+            await db.CacheEntries
+                .Where(entry => entry.Key.StartsWith(keyPrefix))
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+    }
+
     public async Task SaveAsync(
         string key,
         string jsonData,
