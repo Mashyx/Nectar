@@ -55,7 +55,7 @@ public partial class GameCardViewModel : ObservableObject
         get
         {
             if (HasAchievements && UnlockedAchievementCount == TotalAchievementCount)
-                return GameStatus.PerfectGame;
+                return GameStatus.Completed;
 
             return PlaytimeInMinutes > 0 ? GameStatus.InProgress : GameStatus.NotStarted;
         }
@@ -63,12 +63,12 @@ public partial class GameCardViewModel : ObservableObject
 
     public string StatusText => Status switch
     {
-        GameStatus.PerfectGame => "Perfect game",
+        GameStatus.Completed => "Completed",
         GameStatus.InProgress => "In progress",
         _ => "Not started"
     };
 
-    public bool IsPerfectGame => Status == GameStatus.PerfectGame;
+    public bool IsCompleted => Status == GameStatus.Completed;
     public bool IsInProgress => Status == GameStatus.InProgress;
     public bool IsNotStarted => Status == GameStatus.NotStarted;
 
@@ -106,7 +106,7 @@ public partial class GameCardViewModel : ObservableObject
         OnPropertyChanged(nameof(AchievementCountText));
         OnPropertyChanged(nameof(StatusDetails));
         OnPropertyChanged(nameof(StatusText));
-        OnPropertyChanged(nameof(IsPerfectGame));
+        OnPropertyChanged(nameof(IsCompleted));
         OnPropertyChanged(nameof(IsInProgress));
         OnPropertyChanged(nameof(IsNotStarted));
         OnPropertyChanged(nameof(Status));

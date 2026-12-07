@@ -284,8 +284,8 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusInProgressBrush}" />
     </Style>
 
-    <Style Selector="StackPanel.game-status.perfect-game">
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusPerfectGameBrush}" />
+    <Style Selector="StackPanel.game-status.completed">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusCompletedBrush}" />
     </Style>
 
     <Style Selector="StackPanel.game-status.not-started">

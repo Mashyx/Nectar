@@ -88,11 +88,11 @@ public partial class GameDetailsViewModel : ViewModelBase<GameDetailsView>
                 return "This game has no Steam achievements.";
 
             if (remainingCount == 0)
-                return "Every achievement unlocked. This is a perfect game!";
+                return "Every achievement unlocked. Game completed!";
 
             return remainingCount == 1
-                ? "1 achievement left on the road to a perfect game."
-                : $"{remainingCount} achievements left on the road to a perfect game.";
+                ? "1 achievement left to complete this game."
+                : $"{remainingCount} achievements left to complete this game.";
         }
     }
 

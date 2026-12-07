@@ -35,10 +35,10 @@
 
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
                 <StackPanel Classes="game-status"
-                            Classes.perfect-game="{Binding IsPerfectGame}"
+                            Classes.completed="{Binding IsCompleted}"
                             Classes.in-progress="{Binding IsInProgress}"
                             Classes.not-started="{Binding IsNotStarted}">
-                    <PathIcon Data="{x:Static models:AppIcons.Check}" IsVisible="{Binding IsPerfectGame}" />
+                    <PathIcon Data="{x:Static models:AppIcons.Check}" IsVisible="{Binding IsCompleted}" />
                     <PathIcon Data="{x:Static models:AppIcons.FilledCircle}"
                               Width="5" Height="5"
                               IsVisible="{Binding IsInProgress}" />

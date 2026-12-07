@@ -19,7 +19,7 @@
     <Color x:Key="TextMutedColor">#6E6F78</Color>
 
     <Color x:Key="StatusInProgressColor">#F7C51E</Color>
-    <Color x:Key="StatusPerfectGameColor">#9AD67F</Color>
+    <Color x:Key="StatusCompletedColor">#9AD67F</Color>
     <Color x:Key="StatusNotStartedColor">#8B8C95</Color>
 
     <SolidColorBrush x:Key="ApplicationBackgroundBrush" Color="{StaticResource ApplicationBackgroundColor}" />
@@ -40,7 +40,7 @@
     <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
 
     <SolidColorBrush x:Key="StatusInProgressBrush" Color="{StaticResource StatusInProgressColor}" />
-    <SolidColorBrush x:Key="StatusPerfectGameBrush" Color="{StaticResource StatusPerfectGameColor}" />
+    <SolidColorBrush x:Key="StatusCompletedBrush" Color="{StaticResource StatusCompletedColor}" />
     <SolidColorBrush x:Key="StatusNotStartedBrush" Color="{StaticResource StatusNotStartedColor}" />
 
     <SolidColorBrush x:Key="ProgressTrackBrush" Color="#66000000" />

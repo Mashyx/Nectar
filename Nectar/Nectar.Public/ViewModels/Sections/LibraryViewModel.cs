@@ -71,7 +71,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     [
         new("All games", status: null),
         new("In progress", GameStatus.InProgress),
-        new("Perfect games", GameStatus.PerfectGame),
+        new("Completed", GameStatus.Completed),
         new("Not started", GameStatus.NotStarted)
     ];
 
