@@ -1,0 +1,48 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels.Components"
+    xmlns:models="clr-namespace:Nectar.Public.Models"
+    x:Class="Nectar.Public.Views.Components.RecentHuntCard"
+    x:DataType="viewModels:GameCardViewModel">
+
+    <Grid RowDefinitions="Auto,Auto">
+
+        <Grid Height="150" Background="{StaticResource ImagePlaceholderBrush}">
+            <Image Source="{Binding Image}" Stretch="UniformToFill" />
+
+            <Border Classes="status-badge">
+                <StackPanel Classes="game-status"
+                            Classes.completed="{Binding IsCompleted}"
+                            Classes.in-progress="{Binding IsInProgress}"
+                            Classes.not-started="{Binding IsNotStarted}">
+                    <PathIcon Data="{x:Static models:AppIcons.Check}" IsVisible="{Binding IsCompleted}" />
+                    <PathIcon Data="{x:Static models:AppIcons.FilledCircle}"
+                              Width="5" Height="5"
+                              IsVisible="{Binding IsInProgress}" />
+                    <PathIcon Data="{x:Static models:AppIcons.OutlinedCircle}" IsVisible="{Binding IsNotStarted}" />
+                    <TextBlock Text="{Binding StatusText}" />
+                </StackPanel>
+            </Border>
+
+            <ProgressBar Classes="achievement-progress"
+                         VerticalAlignment="Bottom"
+                         Value="{Binding AchievementProgress}"
+                         IsVisible="{Binding HasAchievements}" />
+        </Grid>
+
+        <StackPanel Grid.Row="1" Margin="16,14,16,16" Spacing="6">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Classes="card-title" Text="{Binding Title}" />
+                <PathIcon Grid.Column="1"
+                          Classes="open-indicator"
+                          Data="{x:Static models:AppIcons.ArrowUpRight}" />
+            </Grid>
+
+            <TextBlock Classes="card-caption" Text="{Binding Details}" />
+            <TextBlock Classes="card-caption"
+                       Text="{Binding AchievementSummary}"
+                       Foreground="{StaticResource TextMutedBrush}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

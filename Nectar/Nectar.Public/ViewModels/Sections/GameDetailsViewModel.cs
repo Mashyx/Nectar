@@ -44,9 +44,14 @@ public partial class GameDetailsViewModel : ViewModelBase<GameDetailsView>
     [NotifyPropertyChangedFor(nameof(HasNoVisibleAchievements))]
     private string? _errorText;
 
-    public GameDetailsViewModel(GameCardViewModel game, ISteamApi steamApi, NavigationService navigationService)
+    public GameDetailsViewModel(
+        GameCardViewModel game,
+        string returnPageTitle,
+        ISteamApi steamApi,
+        NavigationService navigationService)
     {
         Game = game;
+        ReturnPageTitle = returnPageTitle;
         _steamApi = steamApi;
         _navigationService = navigationService;
 
@@ -55,6 +60,7 @@ public partial class GameDetailsViewModel : ViewModelBase<GameDetailsView>
     }
 
     public GameCardViewModel Game { get; }
+    public string ReturnPageTitle { get; }
 
     public IReadOnlyList<AchievementTabViewModel> Tabs { get; } =
     [

@@ -44,6 +44,13 @@
     <SolidColorBrush x:Key="StatusNotStartedBrush" Color="{StaticResource StatusNotStartedColor}" />
 
     <SolidColorBrush x:Key="ProgressTrackBrush" Color="#66000000" />
+    <SolidColorBrush x:Key="StatusBadgeBrush" Color="#D9101114" />
+
+    <LinearGradientBrush x:Key="HeroOverlayBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Offset="0" Color="#F2101114" />
+        <GradientStop Offset="0.45" Color="#B3101114" />
+        <GradientStop Offset="1" Color="#1A101114" />
+    </LinearGradientBrush>
 
     <!-- Fluent controls (check boxes, focus visuals) pick up the accent through these keys. -->
     <Color x:Key="SystemAccentColor">#F7C51E</Color>

@@ -35,9 +35,8 @@ public class SteamApiService : ISteamApi
 
     public async Task<List<Game>> GetUserLibrary(bool forceRefresh = false)
     {
-        // The key carries a version because older cached entries lack the playtime in minutes.
         return await _cacheService.GetOrFetchAsync(
-            key: "user_library_v2",
+            key: "user_library",
             expiration: TimeSpan.FromHours(6),
             forceRefresh: forceRefresh,
             returnExpiredWhileRefreshing: true,
@@ -51,7 +50,8 @@ public class SteamApiService : ISteamApi
                 ISteamWebResponse<OwnedGamesResultModel> response =
                     await webInterface.GetOwnedGamesAsync(
                         steamId: _steamSettings.UserId,
-                        includeAppInfo: true
+                        includeAppInfo: true,
+                        includeFreeGames: true
                     );
 
                 List<Game> data = new();

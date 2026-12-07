@@ -56,6 +56,9 @@ public partial class GameCardViewModel : ObservableObject
 
     public string StatusDetails => HasAchievements ? AchievementCountText : Platform;
 
+    public string AchievementSummary =>
+        HasAchievements ? $"{AchievementCountText} achievements" : "No Steam achievements";
+
     public GameStatus Status
     {
         get
@@ -111,6 +114,7 @@ public partial class GameCardViewModel : ObservableObject
         OnPropertyChanged(nameof(AchievementPercentageText));
         OnPropertyChanged(nameof(AchievementCountText));
         OnPropertyChanged(nameof(StatusDetails));
+        OnPropertyChanged(nameof(AchievementSummary));
         OnPropertyChanged(nameof(StatusText));
         OnPropertyChanged(nameof(IsCompleted));
         OnPropertyChanged(nameof(IsInProgress));

@@ -87,7 +87,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
 
     [RelayCommand]
     private void OpenGameDetails(GameCardViewModel game) =>
-        _navigationService.OpenPage(new GameDetailsViewModel(game, _steamApi, _navigationService));
+        _navigationService.OpenPage(new GameDetailsViewModel(game, "Library", _steamApi, _navigationService));
 
     partial void OnActiveTabChanged(LibraryTabViewModel? oldValue, LibraryTabViewModel? newValue)
     {
