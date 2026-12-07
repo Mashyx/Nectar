@@ -1,7 +1,6 @@
 ﻿using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using Nectar.Domain.Models;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
@@ -17,9 +16,6 @@ public partial class GameCardViewModel : ObservableObject
     private Bitmap? _image;
 
     [ObservableProperty]
-    private bool _isSelected;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Details))]
     private string _genre = string.Empty;
 
@@ -33,31 +29,33 @@ public partial class GameCardViewModel : ObservableObject
     public Game Game { get; }
 
     public string Title => Game.Title;
-    public string Platform => Game.Platform;
+    public string Platform => "Steam";
     public int PlaytimeInMinutes => Game.PlaytimeInMinutes;
     public int RecentPlaytimeInMinutes => Game.RecentPlaytimeInMinutes;
 
-    public string PlaytimeText =>
-        $"{(PlaytimeInMinutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture)} h played";
+    public string PlaytimeHours => (PlaytimeInMinutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture);
+    public string PlaytimeText => $"{PlaytimeHours} h played";
 
     public string Details => string.IsNullOrEmpty(Genre) ? PlaytimeText : $"{Genre} · {PlaytimeText}";
 
-    public bool HasAchievements => Game.TotalAchievements > 0;
+    public int UnlockedAchievementCount => Game.AchievementCount;
+    public int TotalAchievementCount => Game.TotalAchievements;
+    public bool HasAchievements => TotalAchievementCount > 0;
 
     public double AchievementProgress =>
-        HasAchievements ? Game.AchievementCount * 100.0 / Game.TotalAchievements : 0;
+        HasAchievements ? UnlockedAchievementCount * 100.0 / TotalAchievementCount : 0;
 
     public string AchievementPercentageText => $"{Math.Floor(AchievementProgress):0}%";
+    public string AchievementCountText => $"{UnlockedAchievementCount} / {TotalAchievementCount}";
 
-    public string StatusDetails =>
-        HasAchievements ? $"{Game.AchievementCount}/{Game.TotalAchievements}" : Platform;
+    public string StatusDetails => HasAchievements ? AchievementCountText : Platform;
 
     public GameStatus Status
     {
         get
         {
-            if (HasAchievements && Game.AchievementCount == Game.TotalAchievements)
-                return GameStatus.Completed;
+            if (HasAchievements && UnlockedAchievementCount == TotalAchievementCount)
+                return GameStatus.PerfectGame;
 
             return PlaytimeInMinutes > 0 ? GameStatus.InProgress : GameStatus.NotStarted;
         }
@@ -65,17 +63,14 @@ public partial class GameCardViewModel : ObservableObject
 
     public string StatusText => Status switch
     {
-        GameStatus.Completed => "Completed",
+        GameStatus.PerfectGame => "Perfect game",
         GameStatus.InProgress => "In progress",
         _ => "Not started"
     };
 
-    public bool IsCompleted => Status == GameStatus.Completed;
+    public bool IsPerfectGame => Status == GameStatus.PerfectGame;
     public bool IsInProgress => Status == GameStatus.InProgress;
     public bool IsNotStarted => Status == GameStatus.NotStarted;
-
-    [RelayCommand]
-    private void ToggleSelection() => IsSelected = !IsSelected;
 
     public async Task LoadDetailsAsync()
     {
@@ -83,9 +78,9 @@ public partial class GameCardViewModel : ObservableObject
         {
             Image = await _iconCacheService.GetCardArtworkAsync(Game.AppId);
 
-            Game.AchievementCount = await _steamApi.GetUserAchievementsForGame(Game.AppId);
-            Game.TotalAchievements = await _steamApi.GetTotalAchievementsForGame(Game.AppId);
-            NotifyAchievementPropertiesChanged();
+            SetAchievementCounts(
+                await _steamApi.GetUserAchievementsForGame(Game.AppId),
+                await _steamApi.GetTotalAchievementsForGame(Game.AppId));
 
             Genre = await _steamApi.GetGenreForGame(Game.AppId);
         }
@@ -95,14 +90,23 @@ public partial class GameCardViewModel : ObservableObject
         }
     }
 
-    private void NotifyAchievementPropertiesChanged()
+    public void SetAchievementCounts(int unlockedCount, int totalCount)
     {
+        if (Game.AchievementCount == unlockedCount && Game.TotalAchievements == totalCount)
+            return;
+
+        Game.AchievementCount = unlockedCount;
+        Game.TotalAchievements = totalCount;
+
+        OnPropertyChanged(nameof(UnlockedAchievementCount));
+        OnPropertyChanged(nameof(TotalAchievementCount));
         OnPropertyChanged(nameof(HasAchievements));
         OnPropertyChanged(nameof(AchievementProgress));
         OnPropertyChanged(nameof(AchievementPercentageText));
+        OnPropertyChanged(nameof(AchievementCountText));
         OnPropertyChanged(nameof(StatusDetails));
         OnPropertyChanged(nameof(StatusText));
-        OnPropertyChanged(nameof(IsCompleted));
+        OnPropertyChanged(nameof(IsPerfectGame));
         OnPropertyChanged(nameof(IsInProgress));
         OnPropertyChanged(nameof(IsNotStarted));
         OnPropertyChanged(nameof(Status));

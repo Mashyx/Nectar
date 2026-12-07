@@ -15,7 +15,7 @@
         <StackPanel Spacing="10">
             <TextBlock Classes="page-title" Text="Library" />
             <TextBlock Classes="page-subtitle"
-                       Text="Your collection. Endless possibilities. Pick a few for your next board." />
+                       Text="Open a game to explore all Steam achievements and track your progress." />
         </StackPanel>
 
         <Border Grid.Row="1"
@@ -32,6 +32,7 @@
                     <DataTemplate DataType="componentViewModels:LibraryTabViewModel">
                         <Button Theme="{StaticResource PlainButtonTheme}"
                                 Classes="tab"
+                                AutomationProperties.Name="{Binding Title}"
                                 Classes.active="{Binding IsActive}"
                                 Command="{Binding $parent[UserControl].((viewModels:LibraryViewModel)DataContext).SelectTabCommand}"
                                 CommandParameter="{Binding}">
@@ -78,8 +79,6 @@
                         <StackPanel Spacing="8">
                             <CheckBox Content="Only games with achievements"
                                       IsChecked="{Binding ShowOnlyGamesWithAchievements}" />
-                            <CheckBox Content="Only selected games"
-                                      IsChecked="{Binding ShowOnlySelectedGames}" />
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>
@@ -101,7 +100,7 @@
         <ScrollViewer x:Name="GameScrollViewer"
                       Grid.Row="3"
                       HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding VisibleGameRows}" Margin="-8,-8,8,102">
+            <ItemsControl ItemsSource="{Binding VisibleGameRows}" Margin="-8,-8,8,16">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />
@@ -118,7 +117,14 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="componentViewModels:GameCardViewModel">
-                                    <components:GameCard Margin="8" />
+                                    <Button Theme="{StaticResource PlainButtonTheme}"
+                                            Classes="game-card"
+                                            Margin="8"
+                                            AutomationProperties.Name="{Binding Title}"
+                                            Command="{Binding $parent[UserControl].((viewModels:LibraryViewModel)DataContext).OpenGameDetailsCommand}"
+                                            CommandParameter="{Binding}">
+                                        <components:GameCard />
+                                    </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -140,35 +146,5 @@
                    HorizontalAlignment="Center"
                    Margin="0,60,0,0"
                    IsVisible="{Binding HasNoVisibleGames}" />
-
-        <Border Grid.Row="3"
-                Classes="selection-bar"
-                VerticalAlignment="Bottom"
-                Margin="0,0,0,20"
-                IsVisible="{Binding HasSelection}">
-            <Grid ColumnDefinitions="*,Auto,Auto">
-                <StackPanel VerticalAlignment="Center" Spacing="2">
-                    <TextBlock Classes="selection-summary" Text="{Binding SelectionSummary}" />
-                    <TextBlock Classes="caption" Text="Ready for a new adventure?" />
-                </StackPanel>
-
-                <Button Grid.Column="1"
-                        Theme="{StaticResource PlainButtonTheme}"
-                        Classes="text-button"
-                        Margin="0,0,32,0"
-                        Content="Clear selection"
-                        Command="{Binding ClearSelectionCommand}" />
-
-                <Button Grid.Column="2"
-                        Theme="{StaticResource PlainButtonTheme}"
-                        Classes="primary-button"
-                        Command="{Binding AddSelectionToBingoBoardCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock Text="Add to bingo board" VerticalAlignment="Center" />
-                        <PathIcon Data="{x:Static models:AppIcons.ArrowRight}" />
-                    </StackPanel>
-                </Button>
-            </Grid>
-        </Border>
     </Grid>
 </UserControl>

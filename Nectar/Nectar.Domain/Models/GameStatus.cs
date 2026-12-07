@@ -4,5 +4,5 @@ public enum GameStatus
 {
     NotStarted,
     InProgress,
-    Completed
+    PerfectGame
 }

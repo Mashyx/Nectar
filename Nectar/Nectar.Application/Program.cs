@@ -8,7 +8,6 @@ using Nectar.Integrations.Steam;
 using Nectar.Public;
 using Nectar.Public.ViewModels;
 using Nectar.Public.Views;
-using Nectar.Services.Bingo;
 
 namespace Nectar.Application;
 
@@ -27,7 +26,6 @@ public sealed class Program
         ServiceCollection services = new();
         services.AddRepositories();
         services.AddSteamIntegration(configuration.GetSection("SteamSettings").Bind);
-        services.AddSingleton<BingoBoardService>();
         services.AddViewModels();
 
         _services = services.BuildServiceProvider();

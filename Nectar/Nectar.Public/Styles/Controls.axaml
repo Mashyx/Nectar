@@ -48,6 +48,13 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
+    <Style Selector="TextBlock.logo-subtitle">
+        <Setter Property="FontSize" Value="9" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="LetterSpacing" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+
     <Style Selector="Button.navigation-item">
         <Setter Property="Padding" Value="12,10" />
         <Setter Property="CornerRadius" Value="{DynamicResource SmallCornerRadius}" />
@@ -226,28 +233,11 @@
         <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
     </Style>
 
-    <Style Selector="Button.game-card.selected">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-    </Style>
-
-    <Style Selector="Border.selection-checkbox">
-        <Setter Property="Width" Value="22" />
-        <Setter Property="Height" Value="22" />
-        <Setter Property="CornerRadius" Value="5" />
-        <Setter Property="BorderThickness" Value="1.5" />
-        <Setter Property="Background" Value="{DynamicResource SelectionCheckboxBackgroundBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource SelectionCheckboxBorderBrush}" />
-    </Style>
-
-    <Style Selector="Button.game-card.selected Border.selection-checkbox">
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-    </Style>
-
-    <Style Selector="Border.selection-checkbox > PathIcon">
-        <Setter Property="Width" Value="11" />
-        <Setter Property="Height" Value="11" />
-        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+    <Style Selector="PathIcon.open-indicator">
+        <Setter Property="Width" Value="10" />
+        <Setter Property="Height" Value="10" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     </Style>
 
     <Style Selector="ProgressBar.achievement-progress">
@@ -294,56 +284,152 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusInProgressBrush}" />
     </Style>
 
-    <Style Selector="StackPanel.game-status.completed">
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusCompletedBrush}" />
+    <Style Selector="StackPanel.game-status.perfect-game">
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusPerfectGameBrush}" />
     </Style>
 
     <Style Selector="StackPanel.game-status.not-started">
         <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusNotStartedBrush}" />
     </Style>
 
-    <!-- Selection bar -->
-    <Style Selector="Border.selection-bar">
-        <Setter Property="Background" Value="{DynamicResource AccentSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentSurfaceBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="{DynamicResource LargeCornerRadius}" />
-        <Setter Property="Padding" Value="20,12" />
-        <Setter Property="BoxShadow" Value="0 8 24 0 #80000000" />
+    <!-- Game details -->
+    <Style Selector="Button.breadcrumb-link">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
     </Style>
 
-    <Style Selector="TextBlock.selection-summary">
-        <Setter Property="FontSize" Value="14" />
+    <Style Selector="Button.breadcrumb-link:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.breadcrumb-link PathIcon">
+        <Setter Property="Width" Value="12" />
+        <Setter Property="Height" Value="12" />
+    </Style>
+
+    <Style Selector="TextBlock.breadcrumb-current">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style Selector="Border.hero-image">
+        <Setter Property="Width" Value="230" />
+        <Setter Property="Height" Value="132" />
+        <Setter Property="CornerRadius" Value="{DynamicResource LargeCornerRadius}" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Background" Value="{DynamicResource ImagePlaceholderBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.hero-title">
+        <Setter Property="FontSize" Value="26" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    </Style>
+
+    <Style Selector="TextBlock.hero-achievements">
+        <Setter Property="FontSize" Value="16" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     </Style>
 
-    <Style Selector="Button.text-button">
-        <Setter Property="Padding" Value="12,8" />
+    <Style Selector="TextBlock.hero-completion">
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
     </Style>
 
-    <Style Selector="Button.text-button:pointerover">
+    <Style Selector="ProgressBar.hero-progress">
+        <Setter Property="Height" Value="4" />
+        <Setter Property="MinHeight" Value="4" />
+        <Setter Property="CornerRadius" Value="2" />
+        <Setter Property="Minimum" Value="0" />
+        <Setter Property="Maximum" Value="100" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <Style Selector="Button.pill-tab">
+        <Setter Property="MinHeight" Value="38" />
+        <Setter Property="Padding" Value="20,0" />
+        <Setter Property="CornerRadius" Value="{DynamicResource SmallCornerRadius}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
+    </Style>
+
+    <Style Selector="Button.pill-tab:pointerover">
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
 
-    <Style Selector="Button.primary-button">
-        <Setter Property="Padding" Value="20,10" />
+    <Style Selector="Button.pill-tab.active">
+        <Setter Property="Background" Value="{DynamicResource AccentSurfaceBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <Style Selector="Border.achievement-row">
+        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,10,20,10" />
+        <Setter Property="Margin" Value="0,0,0,6" />
+    </Style>
+
+    <Style Selector="Border.achievement-icon">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
         <Setter Property="CornerRadius" Value="{DynamicResource SmallCornerRadius}" />
-        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+    </Style>
+
+    <Style Selector="Border.achievement-icon.unlocked">
+        <Setter Property="Background" Value="{DynamicResource AccentSurfaceBrush}" />
+    </Style>
+
+    <Style Selector="Border.achievement-icon PathIcon">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+    </Style>
+
+    <Style Selector="Border.achievement-icon.unlocked PathIcon">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.achievement-name">
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     </Style>
 
-    <Style Selector="Button.primary-button:pointerover">
-        <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+    <Style Selector="TextBlock.achievement-value">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
 
-    <Style Selector="Button.primary-button PathIcon">
-        <Setter Property="Width" Value="12" />
-        <Setter Property="Height" Value="12" />
+    <Style Selector="TextBlock.achievement-value.unlocked">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <Style Selector="TextBlock.achievement-label">
+        <Setter Property="FontSize" Value="8" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="LetterSpacing" Value="0.6" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+    </Style>
+
+    <Style Selector="TextBlock.achievement-status-details">
+        <Setter Property="FontSize" Value="9" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
 
 </Styles>

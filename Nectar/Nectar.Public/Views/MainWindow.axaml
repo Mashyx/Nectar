@@ -35,11 +35,14 @@
             <Grid RowDefinitions="Auto,*,Auto">
 
                 <StackPanel Spacing="32">
-                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,0,0">
-                        <Border Classes="logo-mark">
-                            <TextBlock Text="N" />
-                        </Border>
-                        <TextBlock Classes="logo-text" Text="Nectar" />
+                    <StackPanel Spacing="12" Margin="6,0,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Border Classes="logo-mark">
+                                <TextBlock Text="N" />
+                            </Border>
+                            <TextBlock Classes="logo-text" Text="Nectar" />
+                        </StackPanel>
+                        <TextBlock Classes="logo-subtitle" Text="STEAM ACHIEVEMENT HUNTER" />
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding MainNavigationItems}">

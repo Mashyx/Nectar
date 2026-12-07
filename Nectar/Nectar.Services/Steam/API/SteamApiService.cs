@@ -124,6 +124,119 @@ public class SteamApiService : ISteamApi
         }
     }
 
+    public Task<GameAchievementSet?> GetCachedGameAchievements(uint appId) =>
+        _cacheService.GetCachedAsync<GameAchievementSet>(GetGameAchievementsCacheKey(appId));
+
+    public async Task<GameAchievementSet> GetGameAchievements(uint appId, bool forceRefresh = false)
+    {
+        return await _cacheService.GetOrFetchAsync(
+            key: GetGameAchievementsCacheKey(appId),
+            expiration: ISteamApi.GameAchievementsCacheDuration,
+            forceRefresh: forceRefresh,
+            fetch: () => FetchGameAchievementsFromSteam(appId));
+    }
+
+    private static string GetGameAchievementsCacheKey(uint appId) => $"game_achievements_{appId}";
+
+    private async Task<GameAchievementSet> FetchGameAchievementsFromSteam(uint appId)
+    {
+        SteamUserStats userStats = GetInterfaceFactory()
+            .CreateSteamWebInterface<SteamUserStats>(_httpClient);
+
+        Task<ISteamWebResponse<SchemaForGameResultModel>> schemaTask =
+            userStats.GetSchemaForGameAsync(appId, "english");
+        Task<IReadOnlyCollection<PlayerAchievementModel>> playerAchievementsTask =
+            FetchPlayerAchievementsOrEmpty(userStats, appId);
+        Task<IReadOnlyCollection<GlobalAchievementPercentageModel>> globalPercentagesTask =
+            FetchGlobalPercentagesOrEmpty(userStats, appId);
+
+        await Task.WhenAll(schemaTask, playerAchievementsTask, globalPercentagesTask);
+
+        IReadOnlyCollection<SchemaGameAchievementModel> schemaAchievements =
+            schemaTask.Result?.Data?.AvailableGameStats?.Achievements ?? [];
+
+        Dictionary<string, PlayerAchievementModel> playerAchievementsByName = playerAchievementsTask.Result
+            .GroupBy(achievement => achievement.APIName)
+            .ToDictionary(group => group.Key, group => group.First());
+
+        Dictionary<string, double> globalPercentagesByName = globalPercentagesTask.Result
+            .GroupBy(percentage => percentage.Name)
+            .ToDictionary(group => group.Key, group => group.First().Percent);
+
+        List<GameAchievement> achievements = schemaAchievements
+            .Select(schemaAchievement =>
+            {
+                playerAchievementsByName.TryGetValue(schemaAchievement.Name, out PlayerAchievementModel? playerAchievement);
+                bool isUnlocked = playerAchievement?.Achieved == 1;
+
+                return new GameAchievement
+                {
+                    ApiName = schemaAchievement.Name,
+                    Name = schemaAchievement.DisplayName ?? schemaAchievement.Name,
+                    Description = schemaAchievement.Description ?? string.Empty,
+                    IsHidden = schemaAchievement.Hidden == 1,
+                    IsUnlocked = isUnlocked,
+                    UnlockedAt = isUnlocked ? new DateTimeOffset(playerAchievement!.UnlockTime, TimeSpan.Zero) : null,
+                    GlobalUnlockPercentage = globalPercentagesByName.GetValueOrDefault(schemaAchievement.Name)
+                };
+            })
+            .ToList();
+
+        await UpdateAchievementCountCachesAsync(appId, achievements);
+
+        return new GameAchievementSet
+        {
+            SyncedAt = DateTimeOffset.UtcNow,
+            Achievements = achievements
+        };
+    }
+
+    private async Task UpdateAchievementCountCachesAsync(uint appId, List<GameAchievement> achievements)
+    {
+        await _cacheService.SetAsync(
+            $"user_achievements_{appId}",
+            achievements.Count(achievement => achievement.IsUnlocked),
+            TimeSpan.FromHours(1));
+
+        await _cacheService.SetAsync(
+            $"total_achievements_{appId}",
+            achievements.Count,
+            TimeSpan.FromDays(7));
+    }
+
+    private async Task<IReadOnlyCollection<PlayerAchievementModel>> FetchPlayerAchievementsOrEmpty(
+        SteamUserStats userStats,
+        uint appId)
+    {
+        // Steam answers with an error for games without stats, which simply means no unlocks.
+        try
+        {
+            ISteamWebResponse<PlayerAchievementResultModel>? response =
+                await userStats.GetPlayerAchievementsAsync(appId, _steamSettings.UserId);
+            return response?.Data?.Achievements ?? [];
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return [];
+        }
+    }
+
+    private static async Task<IReadOnlyCollection<GlobalAchievementPercentageModel>> FetchGlobalPercentagesOrEmpty(
+        SteamUserStats userStats,
+        uint appId)
+    {
+        try
+        {
+            ISteamWebResponse<IReadOnlyCollection<GlobalAchievementPercentageModel>>? response =
+                await userStats.GetGlobalAchievementPercentagesForAppAsync(appId);
+            return response?.Data ?? [];
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return [];
+        }
+    }
+
     public async Task<string> GetGenreForGame(uint appId)
     {
         try

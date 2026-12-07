@@ -6,7 +6,7 @@ using Nectar.Domain.Models;
 using Nectar.Public.Models;
 using Nectar.Public.ViewModels.Components;
 using Nectar.Public.Views;
-using Nectar.Services.Bingo;
+using Nectar.Public.Services;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
 
@@ -26,7 +26,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
 
     private readonly ISteamApi _steamApi;
     private readonly SteamIconCacheService _iconCacheService;
-    private readonly BingoBoardService _bingoBoardService;
+    private readonly NavigationService _navigationService;
     private List<GameCardViewModel> _allGames = [];
 
     [ObservableProperty]
@@ -46,16 +46,8 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     private bool _showOnlyGamesWithAchievements;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasActiveFilters))]
-    private bool _showOnlySelectedGames;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoVisibleGames))]
     private bool _isLoading = true;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectionSummary))]
-    private int _selectedGameCount;
 
     [ObservableProperty]
     private int _columnCount = 4;
@@ -65,11 +57,11 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     public LibraryViewModel(
         ISteamApi steamApi,
         SteamIconCacheService iconCacheService,
-        BingoBoardService bingoBoardService)
+        NavigationService navigationService)
     {
         _steamApi = steamApi;
         _iconCacheService = iconCacheService;
-        _bingoBoardService = bingoBoardService;
+        _navigationService = navigationService;
 
         ActiveTab = Tabs[0];
         _ = LoadGamesAsync();
@@ -78,8 +70,8 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     public IReadOnlyList<LibraryTabViewModel> Tabs { get; } =
     [
         new("All games", status: null),
-        new("Playing", GameStatus.InProgress),
-        new("Completed", GameStatus.Completed),
+        new("In progress", GameStatus.InProgress),
+        new("Perfect games", GameStatus.PerfectGame),
         new("Not started", GameStatus.NotStarted)
     ];
 
@@ -87,36 +79,15 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     public ObservableCollection<string> GenreOptions { get; } = [AllGenresOption];
     public ObservableCollection<GameCardRowViewModel> VisibleGameRows { get; } = [];
 
-    public bool HasActiveFilters => ShowOnlyGamesWithAchievements || ShowOnlySelectedGames;
+    public bool HasActiveFilters => ShowOnlyGamesWithAchievements;
     public bool HasNoVisibleGames => !IsLoading && _visibleGames.Count == 0;
-    public bool HasSelection => SelectedGameCount > 0;
-
-    public string SelectionSummary =>
-        SelectedGameCount == 1 ? "1 game selected" : $"{SelectedGameCount} games selected";
 
     [RelayCommand]
     private void SelectTab(LibraryTabViewModel tab) => ActiveTab = tab;
 
     [RelayCommand]
-    private void ClearSelection()
-    {
-        foreach (GameCardViewModel game in _allGames.Where(game => game.IsSelected))
-        {
-            game.IsSelected = false;
-        }
-    }
-
-    [RelayCommand]
-    private void AddSelectionToBingoBoard()
-    {
-        List<Game> selectedGames = _allGames
-            .Where(game => game.IsSelected)
-            .Select(game => game.Game)
-            .ToList();
-
-        ClearSelection();
-        _bingoBoardService.AddGames(selectedGames);
-    }
+    private void OpenGameDetails(GameCardViewModel game) =>
+        _navigationService.OpenPage(new GameDetailsViewModel(game, _steamApi, _navigationService));
 
     partial void OnActiveTabChanged(LibraryTabViewModel? oldValue, LibraryTabViewModel? newValue)
     {
@@ -133,9 +104,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     partial void OnSelectedGenreChanged(string? value) => ApplyFilters();
     partial void OnSelectedSortOptionChanged(LibrarySortOption value) => ApplyFilters();
     partial void OnShowOnlyGamesWithAchievementsChanged(bool value) => ApplyFilters();
-    partial void OnShowOnlySelectedGamesChanged(bool value) => ApplyFilters();
     partial void OnColumnCountChanged(int value) => RebuildRows();
-
 
     private async Task LoadGamesAsync()
     {
@@ -176,12 +145,6 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
 
         switch (eventArguments.PropertyName)
         {
-            case nameof(GameCardViewModel.IsSelected):
-                SelectedGameCount = _allGames.Count(card => card.IsSelected);
-                if (ShowOnlySelectedGames)
-                    ApplyFilters();
-                break;
-
             case nameof(GameCardViewModel.Genre):
                 AddGenreOption(game.Genre);
                 ApplyFilters();
@@ -254,10 +217,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
         if (SelectedGenre is not null && SelectedGenre != AllGenresOption && game.Genre != SelectedGenre)
             return false;
 
-        if (ShowOnlyGamesWithAchievements && !game.HasAchievements)
-            return false;
-
-        return !ShowOnlySelectedGames || game.IsSelected;
+        return !ShowOnlyGamesWithAchievements || game.HasAchievements;
     }
 
     private IEnumerable<GameCardViewModel> SortGames(IEnumerable<GameCardViewModel> games) =>

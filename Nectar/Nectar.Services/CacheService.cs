@@ -92,6 +92,35 @@ public class CacheService
         }
     }
 
+    public async Task<T?> GetCachedAsync<T>(
+        string key,
+        CancellationToken cancellationToken = default)
+        where T : class
+    {
+        CacheEntry? cachedEntry = await _repository.GetAsync(key, cancellationToken);
+        return cachedEntry is null ? null : Deserialize<T>(cachedEntry.JsonData);
+    }
+
+    public async Task SetAsync<T>(
+        string key,
+        T value,
+        TimeSpan expiration,
+        CancellationToken cancellationToken = default)
+    {
+        SemaphoreSlim semaphore = _locks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+        await semaphore.WaitAsync(cancellationToken);
+
+        try
+        {
+            string json = JsonSerializer.Serialize(value, _jsonOptions);
+            await _repository.SaveAsync(key, json, expiration, cancellationToken);
+        }
+        finally
+        {
+            semaphore.Release();
+        }
+    }
+
     private async Task RefreshInBackgroundAsync<T>(
         string key,
         TimeSpan expiration,

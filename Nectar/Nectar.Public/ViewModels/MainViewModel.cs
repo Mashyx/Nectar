@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Nectar.Domain.Models;
 using Nectar.Public.Models;
 using Nectar.Public.Views;
-using Nectar.Services.Bingo;
+using Nectar.Public.Services;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
 using Steam.Models.SteamCommunity;
@@ -21,6 +21,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
     private readonly NavigationItem _homeNavigationItem;
     private readonly NavigationItem _libraryNavigationItem;
     private readonly NavigationItem _bingoBoardNavigationItem;
+    private readonly Stack<object> _previousPages = new();
     private NavigationItem? _activeNavigationItem;
 
     [ObservableProperty]
@@ -39,7 +40,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         IServiceProvider serviceProvider,
         ISteamApi steamApi,
         SteamIconCacheService iconCacheService,
-        BingoBoardService bingoBoardService)
+        NavigationService navigationService)
     {
         _serviceProvider = serviceProvider;
         _steamApi = steamApi;
@@ -72,7 +73,8 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
 
         MainNavigationItems = [_homeNavigationItem, _libraryNavigationItem, _bingoBoardNavigationItem];
 
-        bingoBoardService.GamesAdded += (_, _) => Navigate(_bingoBoardNavigationItem);
+        navigationService.PageOpened += (_, page) => OpenPage(page);
+        navigationService.BackRequested += (_, _) => GoBack();
 
         Navigate(_homeNavigationItem);
         _ = LoadProfileAsync();
@@ -87,9 +89,28 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
             _activeNavigationItem.IsActive = false;
         }
 
+        _previousPages.Clear();
         navigationItem.IsActive = true;
         _activeNavigationItem = navigationItem;
         CurrentPage = _serviceProvider.GetRequiredService(navigationItem.TargetPageType);
+    }
+
+    private void OpenPage(object page)
+    {
+        if (CurrentPage is not null)
+        {
+            _previousPages.Push(CurrentPage);
+        }
+
+        CurrentPage = page;
+    }
+
+    private void GoBack()
+    {
+        if (_previousPages.TryPop(out object? previousPage))
+        {
+            CurrentPage = previousPage;
+        }
     }
 
     [RelayCommand]
