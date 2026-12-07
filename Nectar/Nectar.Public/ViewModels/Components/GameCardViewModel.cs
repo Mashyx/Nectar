@@ -1,57 +1,110 @@
-﻿using Avalonia.Media.Imaging;
+﻿using System.Globalization;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Nectar.Domain.Models;
-using Nectar.Public.Models;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
-using Steam.Models.SteamCommunity;
 
 namespace Nectar.Public.ViewModels.Components;
 
 public partial class GameCardViewModel : ObservableObject
 {
-    [ObservableProperty]
-    private string _title = "";
+    private readonly SteamIconCacheService _iconCacheService;
+    private readonly ISteamApi _steamApi;
 
     [ObservableProperty]
-    private string _playtime = "";
-    
-    [ObservableProperty]
-    private string _completionNumbers = "";
-
-    [ObservableProperty] private Bitmap _image;
+    private Bitmap? _image;
 
     [ObservableProperty]
     private bool _isSelected;
 
-    private SteamIconCacheService _iconService;
-    private ISteamApi _steamApi;
-    private Game _game;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Details))]
+    private string _genre = string.Empty;
 
     public GameCardViewModel(Game game, SteamIconCacheService iconCacheService, ISteamApi steamApi)
     {
-        Title = game.Title;
-        Playtime = $"Time Played: {game.Playtime}";
-        CompletionNumbers = $"Achievements: {game.AchievementCount}/{game.TotalAchievements}";
-
-        _game = game;
-        _iconService = iconCacheService;
+        Game = game;
+        _iconCacheService = iconCacheService;
         _steamApi = steamApi;
-        _ =  LoadData();
     }
 
-    private async Task LoadData()
+    public Game Game { get; }
+
+    public string Title => Game.Title;
+    public string Platform => Game.Platform;
+    public int PlaytimeInMinutes => Game.PlaytimeInMinutes;
+    public int RecentPlaytimeInMinutes => Game.RecentPlaytimeInMinutes;
+
+    public string PlaytimeText =>
+        $"{(PlaytimeInMinutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture)} h played";
+
+    public string Details => string.IsNullOrEmpty(Genre) ? PlaytimeText : $"{Genre} · {PlaytimeText}";
+
+    public bool HasAchievements => Game.TotalAchievements > 0;
+
+    public double AchievementProgress =>
+        HasAchievements ? Game.AchievementCount * 100.0 / Game.TotalAchievements : 0;
+
+    public string AchievementPercentageText => $"{Math.Floor(AchievementProgress):0}%";
+
+    public string StatusDetails =>
+        HasAchievements ? $"{Game.AchievementCount}/{Game.TotalAchievements}" : Platform;
+
+    public GameStatus Status
+    {
+        get
+        {
+            if (HasAchievements && Game.AchievementCount == Game.TotalAchievements)
+                return GameStatus.Completed;
+
+            return PlaytimeInMinutes > 0 ? GameStatus.InProgress : GameStatus.NotStarted;
+        }
+    }
+
+    public string StatusText => Status switch
+    {
+        GameStatus.Completed => "Completed",
+        GameStatus.InProgress => "In progress",
+        _ => "Not started"
+    };
+
+    public bool IsCompleted => Status == GameStatus.Completed;
+    public bool IsInProgress => Status == GameStatus.InProgress;
+    public bool IsNotStarted => Status == GameStatus.NotStarted;
+
+    [RelayCommand]
+    private void ToggleSelection() => IsSelected = !IsSelected;
+
+    public async Task LoadDetailsAsync()
     {
         try
         {
-            Image = await _iconService.GetCardArtworkAsync(_game.AppId);
-            CompletionNumbers = $"{await _steamApi.GetUserAchievementsForGame(_game.AppId)}/{await _steamApi.GetTotalAchievementsForGame(_game.AppId)}";
+            Image = await _iconCacheService.GetCardArtworkAsync(Game.AppId);
+
+            Game.AchievementCount = await _steamApi.GetUserAchievementsForGame(Game.AppId);
+            Game.TotalAchievements = await _steamApi.GetTotalAchievementsForGame(Game.AppId);
+            NotifyAchievementPropertiesChanged();
+
+            Genre = await _steamApi.GetGenreForGame(Game.AppId);
         }
-        catch (Exception e)
+        catch (Exception exception)
         {
-            Console.WriteLine(e);
+            Console.WriteLine(exception);
         }
     }
+
+    private void NotifyAchievementPropertiesChanged()
+    {
+        OnPropertyChanged(nameof(HasAchievements));
+        OnPropertyChanged(nameof(AchievementProgress));
+        OnPropertyChanged(nameof(AchievementPercentageText));
+        OnPropertyChanged(nameof(StatusDetails));
+        OnPropertyChanged(nameof(StatusText));
+        OnPropertyChanged(nameof(IsCompleted));
+        OnPropertyChanged(nameof(IsInProgress));
+        OnPropertyChanged(nameof(IsNotStarted));
+        OnPropertyChanged(nameof(Status));
+    }
 }
-
-

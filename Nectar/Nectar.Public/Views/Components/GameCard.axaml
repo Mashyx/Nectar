@@ -1,71 +1,63 @@
 ﻿<UserControl
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:vm="clr-namespace:Nectar.Public.ViewModels.Components"
+    xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels.Components"
+    xmlns:models="clr-namespace:Nectar.Public.Models"
     x:Class="Nectar.Public.Views.Components.GameCard"
-    x:DataType="vm:GameCardViewModel">
+    x:DataType="viewModels:GameCardViewModel">
 
-    <UserControl.Styles>
-        <Style Selector="Border.game-card">
-            <Setter Property="Background" Value="#171D25"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Opacity" Value="0.9"/>
-        </Style>
-
-        <Style Selector="Border.game-card:pointerover">
-            <Setter Property="Opacity" Value="1"/>
-            <Setter Property="Background" Value="#263647"/>
-        </Style>
-
-        <Style Selector="Border.game-card.selected">
-            <Setter Property="Background" Value="#263F55"/>
-            <Setter Property="BorderBrush" Value="#66C0F4"/>
-            <Setter Property="BorderThickness" Value="0,0,0,3"/>
-        </Style>
-    </UserControl.Styles>
-
-    <Border Classes="game-card"
+    <Button Theme="{StaticResource PlainButtonTheme}"
+            Classes="game-card"
             Classes.selected="{Binding IsSelected}"
-            Width="230"
-            CornerRadius="6"
-            ClipToBounds="True">
+            Command="{Binding ToggleSelectionCommand}">
+        <Grid RowDefinitions="Auto,Auto">
 
+            <Grid Height="124" Background="{StaticResource ImagePlaceholderBrush}">
+                <Image Source="{Binding Image}" Stretch="UniformToFill" />
 
-        <StackPanel Spacing="0">
+                <Border Classes="selection-checkbox"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Top"
+                        Margin="10">
+                    <PathIcon Data="{x:Static models:AppIcons.Check}" IsVisible="{Binding IsSelected}" />
+                </Border>
 
-            <!-- Game artwork -->
-            <Grid Height="108">
-                <Image Source="{Binding Image}"
-                       Stretch="UniformToFill"/>
-                
+                <ProgressBar Classes="achievement-progress"
+                             VerticalAlignment="Bottom"
+                             Value="{Binding AchievementProgress}"
+                             IsVisible="{Binding HasAchievements}" />
             </Grid>
 
-            <!-- Game title and details -->
-            <StackPanel Margin="11,9,11,11"
-                        Spacing="5">
+            <StackPanel Grid.Row="1" Margin="14,12,14,14" Spacing="6">
+                <TextBlock Classes="card-title" Text="{Binding Title}" />
 
-                <TextBlock Text="{Binding Title}"
-                           FontSize="14"
-                           FontWeight="SemiBold"
-                           Foreground="#E5E5E5"
-                           TextTrimming="CharacterEllipsis"/>
-                
-                <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="{Binding Playtime}"
-                               FontSize="11"
-                               FontWeight="Regular"
-                               Foreground="#E5E5E5"
-                               TextTrimming="CharacterEllipsis"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBlock Classes="card-caption" Text="{Binding Details}" />
+                    <TextBlock Grid.Column="1"
+                               Classes="card-caption"
+                               Text="{Binding AchievementPercentageText}"
+                               IsVisible="{Binding HasAchievements}" />
+                </Grid>
 
-                    <TextBlock Grid.Column="1" Text="{Binding CompletionNumbers}"
-                               FontSize="11"
-                               FontWeight="Regular"
-                               Foreground="#E5E5E5"
-                               TextTrimming="CharacterEllipsis"/>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,2,0,0">
+                    <StackPanel Classes="game-status"
+                                Classes.completed="{Binding IsCompleted}"
+                                Classes.in-progress="{Binding IsInProgress}"
+                                Classes.not-started="{Binding IsNotStarted}">
+                        <PathIcon Data="{x:Static models:AppIcons.Check}" IsVisible="{Binding IsCompleted}" />
+                        <PathIcon Data="{x:Static models:AppIcons.FilledCircle}"
+                                  Width="5" Height="5"
+                                  IsVisible="{Binding IsInProgress}" />
+                        <PathIcon Data="{x:Static models:AppIcons.OutlinedCircle}" IsVisible="{Binding IsNotStarted}" />
+                        <TextBlock Text="{Binding StatusText}" />
+                    </StackPanel>
+
+                    <TextBlock Grid.Column="1"
+                               Classes="card-caption"
+                               Text="{Binding StatusDetails}"
+                               VerticalAlignment="Center" />
                 </Grid>
             </StackPanel>
-
-        </StackPanel>
-    </Border>
+        </Grid>
+    </Button>
 </UserControl>

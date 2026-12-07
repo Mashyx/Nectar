@@ -1,65 +1,112 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:Nectar.Public.ViewModels"
+        xmlns:viewModels="using:Nectar.Public.ViewModels"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:models="clr-namespace:Nectar.Public.Models"
-        mc:Ignorable="d" d:DesignWidth="550" d:DesignHeight="350"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Nectar.Public.Views.MainWindow"
-        x:DataType="vm:MainViewModel"
+        x:DataType="viewModels:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="Nectar.Application">
+        Title="Nectar"
+        Width="1280" Height="820"
+        MinWidth="960" MinHeight="600"
+        Background="{StaticResource ApplicationBackgroundBrush}">
 
-        <SplitView x:Name="RootSplitView"
-                   IsPaneOpen="{Binding IsPaneOpen}"
-                   DisplayMode="CompactInline"
-                   CompactPaneLength="50"
-                   OpenPaneLength="115">
-                <SplitView.Pane>
-                        <StackPanel>
-                                <Button Command="{Binding TogglePaneCommand}"
-                                        Width="36" Height="36" 
-                                        HorizontalAlignment="{Binding ButtonAlignment}" 
-                                        Margin="0,10,0,10"
-                                        Background="Transparent">
-                                        <PathIcon Data="{Binding ToggleIconData}" Width="12" Height="12" Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-                                </Button>
+    <Window.Resources>
+        <DataTemplate x:Key="NavigationItemContentTemplate" DataType="models:NavigationItem">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <PathIcon Data="{Binding Icon}" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding Title}"
+                           Margin="12,0,0,0"
+                           VerticalAlignment="Center" />
+                <TextBlock Grid.Column="2"
+                           Classes="navigation-count"
+                           Text="{Binding Count}"
+                           IsVisible="{Binding HasCount}" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
 
-                                <ListBox ItemsSource="{Binding NavItems}"
-                                         SelectedItem="{Binding SelectedNavItem}"
-                                         Background="Transparent"
-                                         HorizontalAlignment="Center">
-                                        <ListBox.Styles>
-                                                <Style Selector="ListBoxItem">
-                                                        <Setter Property="Padding" Value="12,10"/>
-                                                        <Setter Property="HorizontalContentAlignment" Value="Left"/>
-                                                </Style>
-                                        </ListBox.Styles>
-                                        
-                                        <ListBox.ItemTemplate>
-                                                <DataTemplate DataType="models:NavItem">
-                                                        <StackPanel Orientation="Horizontal" 
-                                                                    Spacing="12" 
-                                                                    VerticalAlignment="Center">
-            
-                                                                <PathIcon Data="{Binding IconData}" 
-                                                                          Foreground="{Binding IconColor}" 
-                                                                          Width="16" 
-                                                                          Height="16" 
-                                                                          VerticalAlignment="Center" />
-            
-                                                                <TextBlock Text="{Binding Title}" 
-                                                                           VerticalAlignment="Center"
-                                                                           IsVisible="{Binding #RootSplitView.IsPaneOpen}" />
-                                                        </StackPanel>
-                                                </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                </ListBox>
+    <Grid ColumnDefinitions="220,*">
+
+        <Border Classes="sidebar">
+            <Grid RowDefinitions="Auto,*,Auto">
+
+                <StackPanel Spacing="32">
+                    <StackPanel Orientation="Horizontal" Spacing="10" Margin="6,0,0,0">
+                        <Border Classes="logo-mark">
+                            <TextBlock Text="N" />
+                        </Border>
+                        <TextBlock Classes="logo-text" Text="Nectar" />
+                    </StackPanel>
+
+                    <ItemsControl ItemsSource="{Binding MainNavigationItems}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="4" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="models:NavigationItem">
+                                <Button Theme="{StaticResource PlainButtonTheme}"
+                                        Classes="navigation-item"
+                                        AutomationProperties.Name="{Binding Title}"
+                                        Classes.active="{Binding IsActive}"
+                                        Content="{Binding}"
+                                        ContentTemplate="{StaticResource NavigationItemContentTemplate}"
+                                        Command="{Binding $parent[Window].((viewModels:MainViewModel)DataContext).NavigateCommand}"
+                                        CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" Spacing="4">
+                    <Button Theme="{StaticResource PlainButtonTheme}"
+                            Classes="navigation-item"
+                            Classes.active="{Binding SettingsNavigationItem.IsActive}"
+                            AutomationProperties.Name="{Binding SettingsNavigationItem.Title}"
+                            Content="{Binding SettingsNavigationItem}"
+                            ContentTemplate="{StaticResource NavigationItemContentTemplate}"
+                            Command="{Binding NavigateCommand}"
+                            CommandParameter="{Binding SettingsNavigationItem}" />
+
+                    <Button Theme="{StaticResource PlainButtonTheme}"
+                            Classes="navigation-item"
+                            Command="{Binding SyncCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <PathIcon Data="{x:Static models:AppIcons.Sync}" />
+                            <TextBlock Text="Sync"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding !SyncCommand.IsRunning}" />
+                            <TextBlock Text="Syncing…"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding SyncCommand.IsRunning}" />
                         </StackPanel>
-                </SplitView.Pane>
-                <SplitView.Content>
-                        <ContentControl Content="{Binding CurrentPage}" />
-                </SplitView.Content>
-        </SplitView>
+                    </Button>
+
+                    <Border Height="1"
+                            Margin="0,12"
+                            Background="{StaticResource DividerBrush}" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0,0,0">
+                        <Border Classes="avatar">
+                            <Image Source="{Binding ProfileAvatar}" Stretch="UniformToFill" />
+                        </Border>
+                        <TextBlock Text="{Binding ProfileName}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+    </Grid>
 
 </Window>

@@ -1,0 +1,93 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Color x:Key="ApplicationBackgroundColor">#101114</Color>
+    <Color x:Key="SidebarBackgroundColor">#141518</Color>
+    <Color x:Key="SurfaceColor">#1B1C21</Color>
+    <Color x:Key="SurfaceHoverColor">#24252B</Color>
+    <Color x:Key="DividerColor">#26272D</Color>
+    <Color x:Key="ImagePlaceholderColor">#202127</Color>
+
+    <Color x:Key="AccentColor">#F7C51E</Color>
+    <Color x:Key="AccentHoverColor">#FFD54F</Color>
+    <Color x:Key="AccentSurfaceColor">#3A300E</Color>
+    <Color x:Key="AccentSurfaceBorderColor">#5C4B12</Color>
+    <Color x:Key="TextOnAccentColor">#16130A</Color>
+
+    <Color x:Key="TextPrimaryColor">#F2F2F4</Color>
+    <Color x:Key="TextSecondaryColor">#9C9DA6</Color>
+    <Color x:Key="TextMutedColor">#6E6F78</Color>
+
+    <Color x:Key="StatusInProgressColor">#A9A4F5</Color>
+    <Color x:Key="StatusCompletedColor">#9AD67F</Color>
+    <Color x:Key="StatusNotStartedColor">#8B8C95</Color>
+
+    <SolidColorBrush x:Key="ApplicationBackgroundBrush" Color="{StaticResource ApplicationBackgroundColor}" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
+    <SolidColorBrush x:Key="SurfaceHoverBrush" Color="{StaticResource SurfaceHoverColor}" />
+    <SolidColorBrush x:Key="DividerBrush" Color="{StaticResource DividerColor}" />
+    <SolidColorBrush x:Key="ImagePlaceholderBrush" Color="{StaticResource ImagePlaceholderColor}" />
+
+    <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="{StaticResource AccentHoverColor}" />
+    <SolidColorBrush x:Key="AccentSurfaceBrush" Color="{StaticResource AccentSurfaceColor}" />
+    <SolidColorBrush x:Key="AccentSurfaceBorderBrush" Color="{StaticResource AccentSurfaceBorderColor}" />
+    <SolidColorBrush x:Key="TextOnAccentBrush" Color="{StaticResource TextOnAccentColor}" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMutedColor}" />
+
+    <SolidColorBrush x:Key="StatusInProgressBrush" Color="{StaticResource StatusInProgressColor}" />
+    <SolidColorBrush x:Key="StatusCompletedBrush" Color="{StaticResource StatusCompletedColor}" />
+    <SolidColorBrush x:Key="StatusNotStartedBrush" Color="{StaticResource StatusNotStartedColor}" />
+
+    <SolidColorBrush x:Key="SelectionCheckboxBackgroundBrush" Color="#B3101114" />
+    <SolidColorBrush x:Key="SelectionCheckboxBorderBrush" Color="#80FFFFFF" />
+    <SolidColorBrush x:Key="ProgressTrackBrush" Color="#66000000" />
+
+    <!-- Fluent controls (check boxes, focus visuals) pick up the accent through these keys. -->
+    <Color x:Key="SystemAccentColor">#F7C51E</Color>
+    <Color x:Key="SystemAccentColorDark1">#E0B010</Color>
+    <Color x:Key="SystemAccentColorDark2">#C49A0C</Color>
+    <Color x:Key="SystemAccentColorDark3">#9E7C08</Color>
+    <Color x:Key="SystemAccentColorLight1">#FFD54F</Color>
+    <Color x:Key="SystemAccentColorLight2">#FFE07A</Color>
+    <Color x:Key="SystemAccentColorLight3">#FFEBA6</Color>
+
+    <CornerRadius x:Key="SmallCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="LargeCornerRadius">10</CornerRadius>
+
+    <ControlTheme x:Key="PlainButtonTheme" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}"
+                        ClipToBounds="True">
+                    <ContentPresenter Name="PART_ContentPresenter"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      Foreground="{TemplateBinding Foreground}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+
+        <Style Selector="^:disabled">
+            <Setter Property="Opacity" Value="0.5" />
+        </Style>
+    </ControlTheme>
+
+</ResourceDictionary>

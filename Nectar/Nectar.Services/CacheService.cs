@@ -12,6 +12,9 @@ public class CacheService
     private readonly ConcurrentDictionary<string, SemaphoreSlim>
         _locks = new();
 
+    private readonly ConcurrentDictionary<string, byte>
+        _refreshesInProgress = new();
+
     private readonly JsonSerializerOptions _jsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -27,6 +30,7 @@ public class CacheService
         TimeSpan expiration,
         Func<Task<T>> fetch,
         bool forceRefresh = false,
+        bool returnExpiredWhileRefreshing = false,
         CancellationToken cancellationToken = default)
     {
         var semaphore = _locks.GetOrAdd(
@@ -41,13 +45,20 @@ public class CacheService
                 key,
                 cancellationToken);
 
-            if (!forceRefresh &&
-                cachedEntry != null &&
-                cachedEntry.ExpiresAt > DateTimeOffset.UtcNow)
+            if (!forceRefresh && cachedEntry != null)
             {
-                return Deserialize<T>(cachedEntry.JsonData);
+                if (cachedEntry.ExpiresAt > DateTimeOffset.UtcNow)
+                {
+                    return Deserialize<T>(cachedEntry.JsonData);
+                }
+
+                if (returnExpiredWhileRefreshing)
+                {
+                    _ = RefreshInBackgroundAsync(key, expiration, fetch);
+                    return Deserialize<T>(cachedEntry.JsonData);
+                }
             }
-            
+
 
             try
             {
@@ -78,6 +89,28 @@ public class CacheService
         finally
         {
             semaphore.Release();
+        }
+    }
+
+    private async Task RefreshInBackgroundAsync<T>(
+        string key,
+        TimeSpan expiration,
+        Func<Task<T>> fetch)
+    {
+        if (!_refreshesInProgress.TryAdd(key, 0))
+            return;
+
+        try
+        {
+            await GetOrFetchAsync(key, expiration, fetch, forceRefresh: true);
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
+        finally
+        {
+            _refreshesInProgress.TryRemove(key, out _);
         }
     }
 
