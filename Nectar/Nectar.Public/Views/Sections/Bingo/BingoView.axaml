@@ -6,35 +6,50 @@
              mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="350"
              x:Class="Nectar.Public.Views.BingoView"
              x:DataType="viewModels:BingoViewModel">
-    
-    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
-        <Button Content="Info" 
-                Grid.Row="0" 
-                HorizontalAlignment="Right"
-                Margin="0,0,0,12"></Button>
-        <Button Content="My boards" 
-                Grid.Row="0" 
-                HorizontalAlignment="Right"
-                Margin="0,0,0,12"></Button>
-        <Button Content="+ New board"
-                Grid.Row="0"
-                HorizontalAlignment="Right"
-                Margin="0,0,0,12">
-            <Button.Flyout>
-                <MenuFlyout>
-                    <MenuItem Header="3x3" Command="{Binding CreateBingoCommand}">
-                        <MenuItem.CommandParameter><x:Int32>3</x:Int32></MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="4x4" Command="{Binding CreateBingoCommand}">
-                        <MenuItem.CommandParameter><x:Int32>4</x:Int32></MenuItem.CommandParameter>
-                    </MenuItem>
-                    <MenuItem Header="5x5" Command="{Binding CreateBingoCommand}">
-                        <MenuItem.CommandParameter><x:Int32>5</x:Int32></MenuItem.CommandParameter>
-                    </MenuItem>
-                </MenuFlyout>
-            </Button.Flyout>
-        </Button>
 
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+        <!-- Top Header -->
+        <Grid ColumnDefinitions="*,Auto" Grid.Row="0" Margin="0,0,0,12">
+            <Panel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
+                <TextBox Text="{Binding Title}"
+                         PlaceholderText="Board title..."
+                         FontSize="18"
+                         FontWeight="SemiBold"
+                         IsVisible="{Binding IsEditing}" />
+
+                <TextBlock Text="{Binding Title}"
+                           FontSize="20"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           IsVisible="{Binding !IsEditing}" />
+            </Panel>
+
+            <StackPanel Orientation="Horizontal"
+                        Spacing="8"
+                        Grid.Column="1"
+                        VerticalAlignment="Center">
+                <Button Content="Info" />
+                <Button Content="My boards" />
+                <Button Content="+ New board">
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="3x3" Command="{Binding CreateBingoCommand}">
+                                <MenuItem.CommandParameter><x:Int32>3</x:Int32></MenuItem.CommandParameter>
+                            </MenuItem>
+                            <MenuItem Header="4x4" Command="{Binding CreateBingoCommand}">
+                                <MenuItem.CommandParameter><x:Int32>4</x:Int32></MenuItem.CommandParameter>
+                            </MenuItem>
+                            <MenuItem Header="5x5" Command="{Binding CreateBingoCommand}">
+                                <MenuItem.CommandParameter><x:Int32>5</x:Int32></MenuItem.CommandParameter>
+                            </MenuItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Bingo Grid -->
         <ItemsControl ItemsSource="{Binding Cells}" Grid.Row="1">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
@@ -44,29 +59,94 @@
 
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="viewModels:BingoCellViewModel">
-                    <Panel Margin="4">
-                        <TextBox Text="{Binding Text}"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 HorizontalContentAlignment="Center"
-                                 VerticalContentAlignment="Center"
-                                 IsVisible="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).IsEditing}" />
+                    <Button Margin="4"
+                            HorizontalAlignment="Stretch"
+                            VerticalAlignment="Stretch"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Stretch"
+                            Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).OpenCellCommand}"
+                            CommandParameter="{Binding}">
+                        <Grid RowDefinitions="Auto,*">
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Number, StringFormat='#{0}'}"
+                                           FontWeight="Bold"
+                                           Opacity="0.7" />
+                            </StackPanel>
 
-                        <ToggleButton Content="{Binding Text}"
-                                      HorizontalAlignment="Stretch"
-                                      VerticalAlignment="Stretch"
-                                      HorizontalContentAlignment="Center"
-                                      VerticalContentAlignment="Center"
-                                      IsVisible="{Binding !$parent[UserControl].((viewModels:BingoViewModel)DataContext).IsEditing}" />
-                    </Panel>
+                            <TextBlock Grid.Row="1"
+                                       Text="{Binding Category}"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </Button>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <!-- Finalize Button -->
         <Button Content="Finalize Board"
                 Command="{Binding FinalizeBoardCommand}"
                 IsVisible="{Binding IsEditing}"
                 Grid.Row="2"
                 HorizontalAlignment="Right"
                 Margin="0,12,0,0" />
+
+        <!-- Pop-out Tile Details -->
+        <Border Grid.Row="0"
+                Grid.RowSpan="3"
+                Margin="-16"
+                IsVisible="{Binding SelectedCell, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <Border Background="{DynamicResource SystemRegionBrush}"
+                    BorderBrush="{DynamicResource SystemBaseLowColor}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="20"
+                    Width="360"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding SelectedCell.Number, StringFormat='Tile #{0}'}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Content="✕"
+                                Command="{Binding CloseCellCommand}" />
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Category" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding SelectedCell.Category}"
+                                 IsReadOnly="{Binding !IsEditing}"
+                                 PlaceholderText="Enter category name..." />
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Game name" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SelectedCell.GameName}"
+                                   TextWrapping="Wrap"
+                                   Opacity="0.85" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Category description" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding SelectedCell.CategoryDescription}"
+                                 IsReadOnly="{Binding !IsEditing}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="80"
+                                 PlaceholderText="Describe the objective..." />
+                    </StackPanel>
+
+                    <Button Content="Done"
+                            Command="{Binding CloseCellCommand}"
+                            HorizontalAlignment="Right" />
+                </StackPanel>
+            </Border>
+        </Border>
     </Grid>
 </UserControl>
