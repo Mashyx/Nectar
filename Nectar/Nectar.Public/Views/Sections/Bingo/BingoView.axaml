@@ -2,7 +2,71 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="Nectar.Public.Views.BingoView">
-    Welcome to Bingo!
+             xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="350"
+             x:Class="Nectar.Public.Views.BingoView"
+             x:DataType="viewModels:BingoViewModel">
+    
+    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
+        <Button Content="Info" 
+                Grid.Row="0" 
+                HorizontalAlignment="Right"
+                Margin="0,0,0,12"></Button>
+        <Button Content="My boards" 
+                Grid.Row="0" 
+                HorizontalAlignment="Right"
+                Margin="0,0,0,12"></Button>
+        <Button Content="+ New board"
+                Grid.Row="0"
+                HorizontalAlignment="Right"
+                Margin="0,0,0,12">
+            <Button.Flyout>
+                <MenuFlyout>
+                    <MenuItem Header="3x3" Command="{Binding CreateBingoCommand}">
+                        <MenuItem.CommandParameter><x:Int32>3</x:Int32></MenuItem.CommandParameter>
+                    </MenuItem>
+                    <MenuItem Header="4x4" Command="{Binding CreateBingoCommand}">
+                        <MenuItem.CommandParameter><x:Int32>4</x:Int32></MenuItem.CommandParameter>
+                    </MenuItem>
+                    <MenuItem Header="5x5" Command="{Binding CreateBingoCommand}">
+                        <MenuItem.CommandParameter><x:Int32>5</x:Int32></MenuItem.CommandParameter>
+                    </MenuItem>
+                </MenuFlyout>
+            </Button.Flyout>
+        </Button>
+
+        <ItemsControl ItemsSource="{Binding Cells}" Grid.Row="1">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="{Binding Size}" Columns="{Binding Size}" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="viewModels:BingoCellViewModel">
+                    <Panel Margin="4">
+                        <TextBox Text="{Binding Text}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 HorizontalContentAlignment="Center"
+                                 VerticalContentAlignment="Center"
+                                 IsVisible="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).IsEditing}" />
+
+                        <ToggleButton Content="{Binding Text}"
+                                      HorizontalAlignment="Stretch"
+                                      VerticalAlignment="Stretch"
+                                      HorizontalContentAlignment="Center"
+                                      VerticalContentAlignment="Center"
+                                      IsVisible="{Binding !$parent[UserControl].((viewModels:BingoViewModel)DataContext).IsEditing}" />
+                    </Panel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Content="Finalize Board"
+                Command="{Binding FinalizeBoardCommand}"
+                IsVisible="{Binding IsEditing}"
+                Grid.Row="2"
+                HorizontalAlignment="Right"
+                Margin="0,12,0,0" />
+    </Grid>
 </UserControl>
