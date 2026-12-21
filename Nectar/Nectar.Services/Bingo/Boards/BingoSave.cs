@@ -82,15 +82,27 @@ public sealed class BingoSaveCell
     /// <summary>The game's number of achievements at the last check, when the game met the rule.</summary>
     public int? TotalAchievements { get; set; }
 
+    /// <summary>The minutes the game was played at the last check, from the Steam library.</summary>
+    public int? PlaytimeInMinutes { get; set; }
+
     [JsonIgnore]
     public bool MeetsRule => Result is BingoRuleResult.Completed or BingoRuleResult.NoRule;
 
     [JsonIgnore]
     public bool IsFullyUnlocked => TotalAchievements > 0 && UnlockedAchievements >= TotalAchievements;
 
-    /// <summary>A cell counts as done once its game meets the rule and every achievement of the game is unlocked.</summary>
+    /// <summary>A game can be put on a cell at any playtime, but only counts as done once it was played this long.</summary>
+    public const int MinimumPlaytimeInMinutes = 3 * 60;
+
     [JsonIgnore]
-    public bool IsCompleted => MeetsRule && IsFullyUnlocked;
+    public bool HasEnoughPlaytime => PlaytimeInMinutes >= MinimumPlaytimeInMinutes;
+
+    /// <summary>
+    /// A cell counts as done once its game meets the rule, every achievement of the game is unlocked
+    /// and the game was played for at least three hours.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsCompleted => MeetsRule && IsFullyUnlocked && HasEnoughPlaytime;
 }
 
 public sealed class BingoSaveGame

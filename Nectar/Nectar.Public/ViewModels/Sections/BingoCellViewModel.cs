@@ -1,4 +1,4 @@
-using Avalonia.Media.Imaging;
+﻿using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nectar.Public.Models;
@@ -65,6 +65,7 @@ public partial class BingoCellViewModel : ObservableObject
 
     private int _unlockedAchievements;
     private int _totalAchievements;
+    private int _checkedPlaytimeInMinutes;
 
     // Set by the board page: the tile whose details are shown beside the board.
     [ObservableProperty]
@@ -168,12 +169,16 @@ public partial class BingoCellViewModel : ObservableObject
     {
         BingoCellStatus.Checking => "Checking...",
         BingoCellStatus.Completed => "100% complete",
+        BingoCellStatus.NeedsPlaytime => $"100% done, but a game must be played for 3 hours to count ({FormatHours(_checkedPlaytimeInMinutes)} so far)",
         BingoCellStatus.InProgress when _totalAchievements == 0 => "This game has no achievements",
         BingoCellStatus.InProgress => $"{_unlockedAchievements} / {_totalAchievements} achievements",
         BingoCellStatus.NotCompleted => "Does not meet the rule",
         BingoCellStatus.Failed => "Could not check with Steam",
         _ => string.Empty
     };
+
+    private static string FormatHours(int minutes) =>
+        minutes < 60 ? $"{minutes} min" : $"{(minutes / 60.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} h";
 
     /// <summary>The cell as it is written in a template.</summary>
     public BingoTemplateCell ToTemplateCell() => new()
@@ -200,6 +205,7 @@ public partial class BingoCellViewModel : ObservableObject
         GameName = saveCell?.Game.Title;
         _unlockedAchievements = saveCell?.UnlockedAchievements ?? 0;
         _totalAchievements = saveCell?.TotalAchievements ?? 0;
+        _checkedPlaytimeInMinutes = saveCell?.PlaytimeInMinutes ?? 0;
 
         Status = saveCell switch
         {
@@ -208,6 +214,7 @@ public partial class BingoCellViewModel : ObservableObject
             { Result: BingoRuleResult.Failed } => BingoCellStatus.Failed,
             { Result: BingoRuleResult.NotCompleted } => BingoCellStatus.NotCompleted,
             { IsCompleted: true } => BingoCellStatus.Completed,
+            { MeetsRule: true, IsFullyUnlocked: true } => BingoCellStatus.NeedsPlaytime,
             { MeetsRule: true, TotalAchievements: not null } => BingoCellStatus.InProgress,
             _ => BingoCellStatus.Checking
         };

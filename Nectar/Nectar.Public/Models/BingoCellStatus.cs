@@ -12,6 +12,9 @@ public enum BingoCellStatus
     /// <summary>The game meets the rule, but not every achievement is unlocked yet.</summary>
     InProgress,
 
+    /// <summary>The game meets the rule and has every achievement, but was not played for three hours yet.</summary>
+    NeedsPlaytime,
+
     /// <summary>The game does not meet the cell's rule.</summary>
     NotCompleted,
 

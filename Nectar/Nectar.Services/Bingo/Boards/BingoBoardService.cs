@@ -151,6 +151,8 @@ public sealed class BingoBoardService
                     game.AppId, refreshAchievements, cancellationToken);
                 cell.UnlockedAchievements = unlocked;
                 cell.TotalAchievements = total;
+                cell.PlaytimeInMinutes = await _ruleEngine.GetPlaytimeInMinutesAsync(
+                    game.AppId, refreshAchievements, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

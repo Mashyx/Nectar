@@ -56,6 +56,17 @@ public class BingoRuleEngine
     }
 
     /// <summary>How many of a game's achievements the player has unlocked, out of how many.</summary>
+    /// <summary>The minutes the player has put into a game, as the Steam library counts them; 0 when it is not in it.</summary>
+    public async Task<int> GetPlaytimeInMinutesAsync(
+        uint appId,
+        bool forceRefresh = false,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        List<Game> library = await _steamApi.GetUserLibrary(forceRefresh);
+        return library.FirstOrDefault(game => game.AppId == appId)?.PlaytimeInMinutes ?? 0;
+    }
+
     public async Task<(int Unlocked, int Total)> GetAchievementProgressAsync(
         uint appId,
         bool forceRefresh = false,

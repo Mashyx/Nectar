@@ -66,6 +66,9 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     private string? _statusMessage;
 
     [ObservableProperty] private bool _isActiveBoard;
+
+    // Whether finished rows, columns and diagonals are highlighted on the board; remembered between visits.
+    [ObservableProperty] private bool _showBingoHighlight = BingoPreferences.Load().ShowBingoHighlight;
     [ObservableProperty] private IReadOnlyList<BingoLine> _completedLines = [];
     [ObservableProperty] private string _boardSubtitle = string.Empty;
     [ObservableProperty] private string _boardDetails = string.Empty;
@@ -156,6 +159,8 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
             _ = FindMatchingGamesAsync(cell);
     }
 
+    partial void OnShowBingoHighlightChanged(bool value) => new BingoPreferences(value).Save();
+
     partial void OnGameSearchTextChanged(string value) => UpdateGameSearchResults();
     partial void OnIsFindingGamesChanged(bool value) => UpdateGamePickerMessage(GetPickableGames().Count);
 
@@ -199,6 +204,9 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         Guid? activeId = await _boardService.GetActiveBoardIdAsync();
         foreach (BingoBoardCardViewModel board in boards)
             board.IsActive = board.Save.Template.Id == activeId;
+
+        // The active board comes first; the others keep their order, newest first.
+        boards = boards.OrderByDescending(board => board.IsActive).ToList();
 
         Boards.Clear();
         foreach (BingoBoardCardViewModel board in boards)
@@ -252,6 +260,11 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
             await _boardService.SetActiveAsync(board.Save.Template.Id);
             foreach (BingoBoardCardViewModel card in Boards)
                 card.IsActive = ReferenceEquals(card, board);
+
+            // The board moves to the front; the others stay in the order they were in.
+            int index = Boards.IndexOf(board);
+            if (index > 0)
+                Boards.Move(index, 0);
 
             IsActiveBoard = board.Save.Template.Id == _currentSave?.Template.Id;
         }
@@ -405,8 +418,15 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         }
     }
 
-    /// <summary>Set by the view: draws the board as it is on screen with the given title above it, or returns null when it cannot.</summary>
-    public Func<string, Bitmap?>? RenderBoardImage { get; set; }
+    /// <summary>Set by the view: draws the board as it is on screen with the given title and a line of totals above it, or returns null when it cannot.</summary>
+    public Func<string, string, Bitmap?>? RenderBoardImage { get; set; }
+
+    // The totals shown under the title of the board image: progress, bingos and time played.
+    private string DescribeStatsForImage()
+    {
+        int bingos = CompletedLines.Count;
+        return $"{CompletedCount} / {CellCount} tiles complete  ·  {bingos} {(bingos == 1 ? "bingo" : "bingos")}  ·  {TotalHoursText} played";
+    }
 
     [RelayCommand]
     private async Task ExportImage()
@@ -418,7 +438,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
         try
         {
-            using Bitmap? image = RenderBoardImage(_currentSave.Template.Title);
+            using Bitmap? image = RenderBoardImage(_currentSave.Template.Title, DescribeStatsForImage());
             if (image is null)
             {
                 StatusMessage = "The board could not be drawn.";

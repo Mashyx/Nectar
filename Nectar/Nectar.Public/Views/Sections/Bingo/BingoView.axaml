@@ -57,7 +57,7 @@
                                     <TextBlock Classes="field-description" TextWrapping="Wrap"
                                                Text="A board is a grid of categories. Click a tile and choose a game from your library that fits its rule." />
                                     <TextBlock Classes="field-description" TextWrapping="Wrap"
-                                               Text="A tile is done when the game meets the rule and you have unlocked 100% of its achievements. Nectar checks this for you, so there is nothing to tick off." />
+                                               Text="A tile is done when the game meets the rule, you have unlocked 100% of its achievements and you have played it for at least 3 hours. You can put any game on a tile, but it only counts after that. Nectar checks this for you, so there is nothing to tick off." />
                                     <TextBlock Classes="field-description" TextWrapping="Wrap"
                                                Text="A game can only be on one tile of a board. Games without achievements or already at 100% are not offered." />
                                     <TextBlock Classes="field-description" TextWrapping="Wrap"
@@ -117,6 +117,10 @@
                 <StackPanel Spacing="6" IsVisible="{Binding IsPlaying}">
                     <Border Height="1" Background="{StaticResource DividerBrush}" />
                     <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right">
+                        <CheckBox Content="Highlight bingos"
+                                  FontSize="12"
+                                  VerticalAlignment="Center"
+                                  IsChecked="{Binding ShowBingoHighlight}" />
                         <Border Classes="active-badge" IsVisible="{Binding IsActiveBoard}" VerticalAlignment="Center">
                             <TextBlock Text="Active board" />
                         </Border>
@@ -213,7 +217,9 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
             <!-- A yellow highlight around every finished row and column, a line over every finished diagonal -->
-            <components:BingoLineOverlay Size="{Binding Size}" Lines="{Binding CompletedLines}" />
+            <components:BingoLineOverlay Size="{Binding Size}"
+                                             Lines="{Binding CompletedLines}"
+                                             IsVisible="{Binding ShowBingoHighlight}" />
             </Panel>
             </Border>
             <!-- Overview: every saved board as a card that opens it -->

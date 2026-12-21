@@ -30,7 +30,7 @@ public partial class BingoView : UserControl
     }
 
     // The board as shown, with its title above it on the same dark background.
-    private Bitmap? RenderBoardWithTitle(string title)
+    private Bitmap? RenderBoardWithTitle(string title, string stats)
     {
         using Bitmap? board = RenderBoard();
         if (board is null)
@@ -53,7 +53,21 @@ public partial class BingoView : UserControl
             Trimming = TextTrimming.CharacterEllipsis
         };
 
-        double headerHeight = text.Height + 12 * scale;
+        FormattedText statsText = new(
+            stats,
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface(FontFamily.Default),
+            15 * scale,
+            new SolidColorBrush(Color.Parse("#B4B8C2")))
+        {
+            MaxTextWidth = board.PixelSize.Width,
+            MaxLineCount = 1,
+            Trimming = TextTrimming.CharacterEllipsis
+        };
+
+        double statsTop = padding + text.Height + 4 * scale;
+        double headerHeight = text.Height + 4 * scale + statsText.Height + 14 * scale;
         double height = padding + headerHeight + board.PixelSize.Height + padding;
 
         RenderTargetBitmap image = new(new PixelSize((int)width, (int)height), new Vector(96, 96));
@@ -61,6 +75,7 @@ public partial class BingoView : UserControl
         {
             context.DrawRectangle(new SolidColorBrush(Color.Parse("#101114")), null, new Rect(0, 0, width, height));
             context.DrawText(text, new Point(padding, padding));
+            context.DrawText(statsText, new Point(padding, statsTop));
             context.DrawImage(
                 board,
                 new Rect(0, 0, board.PixelSize.Width, board.PixelSize.Height),
