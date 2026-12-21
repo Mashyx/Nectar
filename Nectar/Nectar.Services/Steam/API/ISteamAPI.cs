@@ -6,6 +6,15 @@ namespace Nectar.Services.Steam.API;
 public interface ISteamApi
 {
     public Task<PlayerSummaryModel> GetPlayerProfile();
+
+    /// <summary>Looks up a profile with the given key instead of the saved one, so an account can be checked before it is saved.</summary>
+    public Task<PlayerSummaryModel?> FindPlayerProfile(string apiKey, ulong userId);
+
+    /// <summary>Turns a SteamID64, a profile link or a custom profile name into a SteamID64, or null when Steam knows no such profile.</summary>
+    public Task<ulong?> ResolveSteamId(string apiKey, string profileText);
+
+    /// <summary>Removes cached data that belongs to the current Steam account.</summary>
+    public Task ClearAccountCache();
     public Task<List<Game>> GetUserLibrary(bool forceRefresh = false);
     public Task<int> GetUserAchievementsForGame(uint AppId);
     public Task<int>  GetTotalAchievementsForGame(uint AppId);
