@@ -20,7 +20,7 @@ public sealed class Program
     {
         IConfigurationRoot configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+            .AddJsonFile("appsettings.json", optional: true)
             .Build();
 
         ServiceCollection services = new();

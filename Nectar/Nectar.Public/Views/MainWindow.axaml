@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:models="clr-namespace:Nectar.Public.Models"
+        xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Nectar.Public.Views.MainWindow"
         x:DataType="viewModels:MainViewModel"
@@ -11,6 +12,8 @@
         Title="Nectar"
         Width="1280" Height="820"
         MinWidth="960" MinHeight="600"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="32"
         Background="{StaticResource ApplicationBackgroundBrush}">
 
     <Window.Resources>
@@ -29,9 +32,9 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Grid ColumnDefinitions="220,*">
+    <Grid ColumnDefinitions="220,*" RowDefinitions="32,*">
 
-        <Border Classes="sidebar">
+        <Border Grid.RowSpan="2" Classes="sidebar">
             <Grid RowDefinitions="Auto,*,Auto">
 
                 <StackPanel Spacing="32">
@@ -109,7 +112,11 @@
             </Grid>
         </Border>
 
-        <ContentControl Grid.Column="1" Content="{Binding CurrentPage}" />
+        <ContentControl Grid.Row="1" Grid.Column="1" Content="{Binding CurrentPage}" />
+
+        <Border Grid.ColumnSpan="2"
+                Background="Transparent"
+                chrome:WindowDecorationProperties.ElementRole="TitleBar" />
     </Grid>
 
 </Window>

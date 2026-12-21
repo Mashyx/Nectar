@@ -121,6 +121,11 @@ public class CacheService
         }
     }
 
+    public Task RemoveByKeyPrefixesAsync(
+        IReadOnlyCollection<string> keyPrefixes,
+        CancellationToken cancellationToken = default) =>
+        _repository.DeleteByKeyPrefixesAsync(keyPrefixes, cancellationToken);
+
     private async Task RefreshInBackgroundAsync<T>(
         string key,
         TimeSpan expiration,
