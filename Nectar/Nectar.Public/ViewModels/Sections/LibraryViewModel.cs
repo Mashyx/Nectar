@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nectar.Domain.Models;
@@ -27,7 +28,9 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     private readonly ISteamApi _steamApi;
     private readonly SteamIconCacheService _iconCacheService;
     private readonly NavigationService _navigationService;
+    private readonly DispatcherTimer _refreshTimer;
     private List<GameCardViewModel> _allGames = [];
+    private int _loadVersion;
 
     [ObservableProperty]
     private LibraryTabViewModel? _activeTab;
@@ -63,8 +66,18 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
         _iconCacheService = iconCacheService;
         _navigationService = navigationService;
 
+        // Game details arrive one by one while loading; the timer folds them into one refresh per interval
+        // instead of filtering, sorting and rebuilding the rows for every single game.
+        _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _refreshTimer.Tick += (_, _) =>
+        {
+            _refreshTimer.Stop();
+            UpdateTabCounts();
+            ApplyFilters();
+        };
+
+        // Loading starts when the view is shown (see Reload), so a visit always picks up the latest data.
         ActiveTab = Tabs[0];
-        _ = LoadGamesAsync();
     }
 
     public IReadOnlyList<LibraryTabViewModel> Tabs { get; } =
@@ -104,29 +117,55 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     partial void OnSelectedGenreChanged(string? value) => ApplyFilters();
     partial void OnSelectedSortOptionChanged(LibrarySortOption value) => ApplyFilters();
     partial void OnShowOnlyGamesWithAchievementsChanged(bool value) => ApplyFilters();
-    partial void OnColumnCountChanged(int value) => RebuildRows();
+    partial void OnColumnCountChanged(int value) => UpdateRows();
+
+    /// <summary>
+    /// Brings the library up to date. The view calls this every time it is shown: this page lives for the whole
+    /// session, so a visit after a sync, an account change or an hour of playing must still show current data.
+    /// Cards that are already there are kept; only what changed is updated.
+    /// </summary>
+    public void Reload() => _ = LoadGamesAsync();
 
     private async Task LoadGamesAsync()
     {
+        int loadVersion = ++_loadVersion;
+        IsLoading = _allGames.Count == 0;
+
         try
         {
             List<Game> games = await _steamApi.GetUserLibrary();
-            _allGames = games
-                .Select(game => new GameCardViewModel(game, _iconCacheService, _steamApi))
-                .ToList();
 
-            foreach (GameCardViewModel game in _allGames)
+            // A newer reload started while this one waited; its result wins.
+            if (loadVersion != _loadVersion)
+                return;
+
+            if (HasLibraryChanged(games))
+                ReplaceGames(games);
+
+            List<GameCardViewModel> currentGames = _allGames;
+            IReadOnlyDictionary<uint, CachedGameData> cachedData =
+                await _steamApi.GetCachedGameData(currentGames.Select(game => game.Game.AppId).ToList());
+
+            if (loadVersion != _loadVersion)
+                return;
+
+            // Cached values are applied before the first filter pass, so the cards appear sorted and counted once.
+            foreach (GameCardViewModel game in currentGames)
             {
-                game.PropertyChanged += OnGameCardPropertyChanged;
+                cachedData.TryGetValue(game.Game.AppId, out CachedGameData? data);
+
+                if (data is not null)
+                    game.ApplyCachedData(data);
+
+                // Artwork is loaded by each card once it is shown. The data used for tabs, filters and sorting is
+                // fetched here for every game whose cached values are missing or expired.
+                if (data is not { IsFresh: true })
+                    _ = game.LoadDataAsync(data);
             }
 
+            _refreshTimer.Stop();
             UpdateTabCounts();
             ApplyFilters();
-
-            foreach (GameCardViewModel game in _allGames)
-            {
-                _ = game.LoadDetailsAsync();
-            }
         }
         catch (Exception exception)
         {
@@ -134,7 +173,39 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
         }
         finally
         {
-            IsLoading = false;
+            if (loadVersion == _loadVersion)
+                IsLoading = false;
+        }
+    }
+
+    private bool HasLibraryChanged(List<Game> games) =>
+        games.Count != _allGames.Count ||
+        games.Where((game, index) =>
+        {
+            Game current = _allGames[index].Game;
+            return game.AppId != current.AppId ||
+                   game.Title != current.Title ||
+                   game.PlaytimeInMinutes != current.PlaytimeInMinutes ||
+                   game.RecentPlaytimeInMinutes != current.RecentPlaytimeInMinutes;
+        }).Any();
+
+    private void ReplaceGames(List<Game> games)
+    {
+        foreach (GameCardViewModel game in _allGames)
+        {
+            game.PropertyChanged -= OnGameCardPropertyChanged;
+        }
+
+        _allGames = games
+            .Select(game => new GameCardViewModel(game, _iconCacheService, _steamApi)
+            {
+                OpenCommand = OpenGameDetailsCommand
+            })
+            .ToList();
+
+        foreach (GameCardViewModel game in _allGames)
+        {
+            game.PropertyChanged += OnGameCardPropertyChanged;
         }
     }
 
@@ -151,14 +222,19 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
                     AddGenreOption(genre);
                 }
 
-                ApplyFilters();
+                ScheduleRefresh();
                 break;
 
             case nameof(GameCardViewModel.Status):
-                UpdateTabCounts();
-                ApplyFilters();
+                ScheduleRefresh();
                 break;
         }
+    }
+
+    private void ScheduleRefresh()
+    {
+        if (!_refreshTimer.IsEnabled)
+            _refreshTimer.Start();
     }
 
     private void AddGenreOption(string genre)
@@ -194,18 +270,28 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             return;
 
         _visibleGames = filteredGames;
-        RebuildRows();
+        UpdateRows();
         OnPropertyChanged(nameof(HasNoVisibleGames));
     }
 
-    private void RebuildRows()
+    // Rows and the cards in them are updated in place: a card whose game stays at the same spot is kept,
+    // so a filter or sort change only builds the cards that actually moved.
+    private void UpdateRows()
     {
         int columnCount = Math.Max(1, ColumnCount);
+        GameCardViewModel[][] rows = _visibleGames.Chunk(columnCount).ToArray();
 
-        VisibleGameRows.Clear();
-        foreach (GameCardViewModel[] rowGames in _visibleGames.Chunk(columnCount))
+        for (int index = 0; index < rows.Length; index++)
         {
-            VisibleGameRows.Add(new GameCardRowViewModel(rowGames));
+            if (index < VisibleGameRows.Count)
+                VisibleGameRows[index].Update(rows[index], columnCount);
+            else
+                VisibleGameRows.Add(new GameCardRowViewModel(rows[index], columnCount));
+        }
+
+        while (VisibleGameRows.Count > rows.Length)
+        {
+            VisibleGameRows.RemoveAt(VisibleGameRows.Count - 1);
         }
     }
 

@@ -26,6 +26,19 @@ public class CacheRepository
                 cancellationToken);
     }
 
+    public async Task<List<CacheEntry>> GetManyAsync(
+        IReadOnlyCollection<string> keys,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _contextFactory
+            .CreateDbContextAsync(cancellationToken);
+
+        return await db.CacheEntries
+            .AsNoTracking()
+            .Where(entry => keys.Contains(entry.Key))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task DeleteByKeyPrefixesAsync(
         IReadOnlyCollection<string> keyPrefixes,
         CancellationToken cancellationToken = default)

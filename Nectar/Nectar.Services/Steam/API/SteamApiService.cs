@@ -107,12 +107,44 @@ public class SteamApiService : ISteamApi
     }
     
 
+    public async Task<IReadOnlyDictionary<uint, CachedGameData>> GetCachedGameData(IReadOnlyCollection<uint> appIds)
+    {
+        Task<Dictionary<string, CachedValue<int>>> unlockedCounts =
+            _cacheService.GetManyCachedAsync<int>(appIds.Select(GetUserAchievementsCacheKey));
+        Task<Dictionary<string, CachedValue<int>>> totalCounts =
+            _cacheService.GetManyCachedAsync<int>(appIds.Select(GetTotalAchievementsCacheKey));
+        Task<Dictionary<string, CachedValue<List<string>>>> genres =
+            _cacheService.GetManyCachedAsync<List<string>>(appIds.Select(GetGenresCacheKey));
+
+        await Task.WhenAll(unlockedCounts, totalCounts, genres);
+
+        Dictionary<uint, CachedGameData> data = new();
+        foreach (uint appId in appIds)
+        {
+            CachedGameData gameData = new(
+                unlockedCounts.Result.GetValueOrDefault(GetUserAchievementsCacheKey(appId)),
+                totalCounts.Result.GetValueOrDefault(GetTotalAchievementsCacheKey(appId)),
+                genres.Result.GetValueOrDefault(GetGenresCacheKey(appId)));
+
+            if (gameData is not { UnlockedAchievements: null, TotalAchievements: null, Genres: null })
+                data[appId] = gameData;
+        }
+
+        return data;
+    }
+
+    private static string GetUserAchievementsCacheKey(uint appId) => $"user_achievements_{appId}";
+    private static string GetTotalAchievementsCacheKey(uint appId) => $"total_achievements_{appId}";
+    private static string GetGenresCacheKey(uint appId) => $"genres_{appId}";
+
     public async Task<int> GetTotalAchievementsForGame(
-        uint appId)
+        uint appId,
+        bool forceRefresh = false)
     {
         return await _cacheService.GetOrFetchAsync(
-            key: $"total_achievements_{appId}",
+            key: GetTotalAchievementsCacheKey(appId),
             expiration: TimeSpan.FromDays(7),
+            forceRefresh: forceRefresh,
             returnExpiredWhileRefreshing: true,
             fetch: () => FetchTotalAchievementsFromSteam(appId));
     }
@@ -132,11 +164,13 @@ public class SteamApiService : ISteamApi
     }
 
     public async Task<int> GetUserAchievementsForGame(
-        uint appId)
+        uint appId,
+        bool forceRefresh = false)
     {
         return await _cacheService.GetOrFetchAsync(
-            key: $"user_achievements_{appId}",
+            key: GetUserAchievementsCacheKey(appId),
             expiration: TimeSpan.FromHours(1),
+            forceRefresh: forceRefresh,
             returnExpiredWhileRefreshing: true,
             fetch: () => FetchUserAchievementsFromSteam(appId));
     }
@@ -234,12 +268,12 @@ public class SteamApiService : ISteamApi
     private async Task UpdateAchievementCountCachesAsync(uint appId, List<GameAchievement> achievements)
     {
         await _cacheService.SetAsync(
-            $"user_achievements_{appId}",
+            GetUserAchievementsCacheKey(appId),
             achievements.Count(achievement => achievement.IsUnlocked),
             TimeSpan.FromHours(1));
 
         await _cacheService.SetAsync(
-            $"total_achievements_{appId}",
+            GetTotalAchievementsCacheKey(appId),
             achievements.Count,
             TimeSpan.FromDays(7));
     }
@@ -277,13 +311,14 @@ public class SteamApiService : ISteamApi
         }
     }
 
-    public async Task<List<string>> GetGenresForGame(uint appId)
+    public async Task<List<string>> GetGenresForGame(uint appId, bool forceRefresh = false)
     {
         try
         {
             return await _cacheService.GetOrFetchAsync(
-                key: $"genres_{appId}",
+                key: GetGenresCacheKey(appId),
                 expiration: TimeSpan.FromDays(30),
+                forceRefresh: forceRefresh,
                 returnExpiredWhileRefreshing: true,
                 fetch: () => FetchGenresFromStore(appId));
         }

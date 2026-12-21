@@ -3,6 +3,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels.Components"
     xmlns:models="clr-namespace:Nectar.Public.Models"
+    xmlns:components="clr-namespace:Nectar.Public.Views.Components"
     x:Class="Nectar.Public.Views.Components.GameCard"
     x:DataType="viewModels:GameCardViewModel">
 
@@ -11,10 +12,10 @@
         <Grid Height="124" Background="{StaticResource ImagePlaceholderBrush}">
             <Image Source="{Binding Image}" Stretch="UniformToFill" />
 
-            <ProgressBar Classes="achievement-progress"
-                         VerticalAlignment="Bottom"
-                         Value="{Binding AchievementProgress}"
-                         IsVisible="{Binding HasAchievements}" />
+            <components:ProgressStrip Classes="achievement-progress"
+                                      VerticalAlignment="Bottom"
+                                      Value="{Binding AchievementProgress}"
+                                      IsVisible="{Binding HasAchievements}" />
         </Grid>
 
         <StackPanel Grid.Row="1" Margin="14,12,14,14" Spacing="6">
@@ -38,11 +39,7 @@
                             Classes.completed="{Binding IsCompleted}"
                             Classes.in-progress="{Binding IsInProgress}"
                             Classes.not-started="{Binding IsNotStarted}">
-                    <PathIcon Data="{x:Static models:AppIcons.Check}" IsVisible="{Binding IsCompleted}" />
-                    <PathIcon Data="{x:Static models:AppIcons.FilledCircle}"
-                              Width="5" Height="5"
-                              IsVisible="{Binding IsInProgress}" />
-                    <PathIcon Data="{x:Static models:AppIcons.OutlinedCircle}" IsVisible="{Binding IsNotStarted}" />
+                    <PathIcon Data="{Binding StatusIcon}" />
                     <TextBlock Text="{Binding StatusText}" />
                 </StackPanel>
 
