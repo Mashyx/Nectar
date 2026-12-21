@@ -1,0 +1,169 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
+             xmlns:domain="clr-namespace:Nectar.Domain.Models;assembly=Nectar.Domain"
+             x:Class="Nectar.Public.Views.Components.BingoCellModal"
+             x:DataType="viewModels:BingoViewModel">
+
+    <Border Background="#99000000"
+            PointerPressed="OnBackdropPointerPressed">
+
+        <Border Classes="bingo-modal"
+                Width="440"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+
+            <ScrollViewer MaxHeight="640" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="16" Margin="24,22">
+
+                    <Border CornerRadius="6"
+                            ClipToBounds="True"
+                            Height="150"
+                            Background="{DynamicResource ImagePlaceholderBrush}"
+                            IsVisible="{Binding SelectedCell.HasImage, FallbackValue=False}">
+                        <Image Source="{Binding SelectedCell.Image}" Stretch="UniformToFill" />
+                    </Border>
+
+                    <!-- Category -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="section-label" Text="CATEGORY" />
+                        <TextBox Classes="settings-input"
+                                 Text="{Binding SelectedCell.Category}"
+                                 PlaceholderText="Category name..."
+                                 IsVisible="{Binding IsEditing}" />
+                        <TextBlock Classes="section-title"
+                                   Text="{Binding SelectedCell.Category}"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding !IsEditing}" />
+
+                        <TextBox Classes="settings-input"
+                                 Text="{Binding SelectedCell.CategoryDescription}"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"
+                                 Height="72"
+                                 VerticalContentAlignment="Top"
+                                 Padding="14,10"
+                                 PlaceholderText="Describe what counts..."
+                                 IsVisible="{Binding IsEditing}" />
+                        <TextBlock Classes="field-description"
+                                   Text="{Binding SelectedCell.CategoryDescription}"
+                                   IsVisible="{Binding !IsEditing}" />
+                    </StackPanel>
+
+                    <!-- Rule -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="section-label" Text="RULE" />
+
+                        <StackPanel Spacing="8" IsVisible="{Binding IsEditing}">
+                            <ComboBox HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding RuleOptions}"
+                                      SelectedItem="{Binding SelectedCell.SelectedRuleOption}" />
+                            <TextBlock Classes="field-description"
+                                       Text="{Binding SelectedCell.SelectedRuleOption.Explanation}" />
+
+                            <TextBox Classes="settings-input"
+                                     Text="{Binding SelectedCell.TagsText}"
+                                     PlaceholderText="Store tags, separated by commas: Horror, Thriller"
+                                     IsVisible="{Binding SelectedCell.IsTagRule, FallbackValue=False}" />
+
+                            <StackPanel Orientation="Horizontal"
+                                        Spacing="10"
+                                        IsVisible="{Binding SelectedCell.IsYearRule, FallbackValue=False}">
+                                <TextBlock Classes="field-label" Text="From" />
+                                <NumericUpDown Value="{Binding SelectedCell.FromYear}"
+                                               Minimum="1970" Maximum="2100" Increment="1"
+                                               FormatString="0" Width="130" />
+                                <TextBlock Classes="field-label" Text="to" />
+                                <NumericUpDown Value="{Binding SelectedCell.ToYear}"
+                                               Minimum="1970" Maximum="2100" Increment="1"
+                                               FormatString="0" Width="130" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <TextBlock Classes="field-description"
+                                   Text="{Binding SelectedCell.RuleSummary}"
+                                   IsVisible="{Binding !IsEditing}" />
+                    </StackPanel>
+
+                    <!-- Game and progress, once the board exists -->
+                    <StackPanel Spacing="10" IsVisible="{Binding IsPlaying}">
+                        <TextBlock Classes="section-label" Text="GAME" />
+
+                        <Grid ColumnDefinitions="*,Auto"
+                              ColumnSpacing="8"
+                              IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}">
+                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Classes="field-label"
+                                           Text="{Binding SelectedCell.GameName}"
+                                           TextWrapping="Wrap" />
+                                <TextBlock Classes="bingo-status"
+                                           Classes.completed="{Binding SelectedCell.IsCompleted, FallbackValue=False}"
+                                           Classes.not-completed="{Binding SelectedCell.IsNotCompleted, FallbackValue=False}"
+                                           Text="{Binding SelectedCell.StatusText}" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <Button Classes="toolbar-button"
+                                        Content="Check again"
+                                        Command="{Binding CheckSelectedCellCommand}" />
+                                <Button Classes="toolbar-button"
+                                        Content="Remove"
+                                        Command="{Binding RemoveGameCommand}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <TextBox Classes="search-box"
+                                 Text="{Binding GameSearchText}"
+                                 PlaceholderText="Search your unfinished games..." />
+
+                        <!-- Only unfinished games that meet the rule are offered; the player can still see every unfinished game. -->
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasGamePickerMessage}">
+                            <TextBlock Classes="field-description"
+                                       TextWrapping="Wrap"
+                                       VerticalAlignment="Center"
+                                       Text="{Binding GamePickerMessage}" />
+                            <CheckBox Grid.Column="1"
+                                      Content="Show all games"
+                                      FontSize="12"
+                                      IsVisible="{Binding CanShowAllGames}"
+                                      IsChecked="{Binding ShowAllGames}" />
+                        </Grid>
+
+                        <Border Classes="bingo-game-list">
+                            <!-- The whole library can be listed, so only the visible rows are created. -->
+                            <ItemsControl x:Name="GameList" ItemsSource="{Binding GameSearchResults}" Height="220">
+                                    <ItemsControl.Template>
+                                        <ControlTemplate>
+                                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                                <ItemsPresenter />
+                                            </ScrollViewer>
+                                        </ControlTemplate>
+                                    </ItemsControl.Template>
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="domain:Game">
+                                            <Button Theme="{StaticResource PlainButtonTheme}"
+                                                    Classes="bingo-game-option"
+                                                    Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).AssignGameCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                    </StackPanel>
+
+                    <Button Classes="primary-button"
+                            Content="Done"
+                            Command="{Binding CloseCellCommand}"
+                            HorizontalAlignment="Right" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Border>
+</UserControl>

@@ -1,11 +1,18 @@
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace Nectar.Public.ViewModels.Components;
 
-public sealed class BingoTileViewModel
+/// <summary>One cell of a small board preview: done, holding a game, or still empty.</summary>
+public sealed partial class BingoTileViewModel : ObservableObject
 {
-    public GameCardViewModel? Game { get; init; }
-    public bool IsCompleted { get; init; }
-    public bool IsFreeSpace { get; init; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImage))]
+    private Bitmap? _image;
 
-    public bool HasGame => Game is not null && !IsCompleted && !IsFreeSpace;
-    public bool IsEmpty => Game is null && !IsCompleted && !IsFreeSpace;
+    public uint? AppId { get; init; }
+    public bool IsCompleted { get; init; }
+
+    public bool HasImage => Image is not null && !IsCompleted;
+    public bool IsEmpty => AppId is null && !IsCompleted;
 }

@@ -7,7 +7,8 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <AvaloniaResource Include="Assets\avalonia-logo.ico" />
+        <AvaloniaResource Include="Assets\nectar.ico" />
+        <AvaloniaResource Include="Assets\nectar-logo.png" />
     </ItemGroup>
 
     <ItemGroup>

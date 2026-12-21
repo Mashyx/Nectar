@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Nectar.Domain.Models;
 using Nectar.Integrations.Steam;
@@ -16,6 +17,12 @@ public class SteamApiService : ISteamApi
     private readonly HttpClient _httpClient;
     private readonly CacheService _cacheService;
     private ISteamApi _steamApiImplementation;
+
+    private const int StoreItemBatchSize = 50;
+    private static readonly TimeSpan StoreItemExpiration = TimeSpan.FromDays(30);
+
+    // Store data is asked for often while bingo rules check a whole library, so it is also kept in memory.
+    private readonly ConcurrentDictionary<uint, StoreItem> _storeItems = new();
 
     public SteamApiService(SteamSettingsStore settingsStore, HttpClient httpClient, CacheService cacheService)
     {
@@ -351,6 +358,191 @@ public class SteamApiService : ISteamApi
             .Where(genreName => genreName.Length > 0)
             .Distinct()
             .ToList();
+    }
+
+    public async Task<StoreItem> GetStoreItem(uint appId)
+    {
+        IReadOnlyDictionary<uint, StoreItem> items = await GetStoreItems([appId]);
+        return items.GetValueOrDefault(appId) ?? new StoreItem();
+    }
+
+    public async Task<IReadOnlyDictionary<uint, StoreItem>> GetStoreItems(
+        IReadOnlyCollection<uint> appIds,
+        CancellationToken cancellationToken = default)
+    {
+        Dictionary<uint, StoreItem> items = new();
+        List<uint> notInMemory = [];
+
+        foreach (uint appId in appIds.Distinct())
+        {
+            if (_storeItems.TryGetValue(appId, out StoreItem? item))
+                items[appId] = item;
+            else
+                notInMemory.Add(appId);
+        }
+
+        if (notInMemory.Count == 0)
+            return items;
+
+        // Expired entries are used as they are and fetched again below, like the rest of the cache does.
+        Dictionary<string, CachedValue<StoreItem>> cached = await _cacheService.GetManyCachedAsync<StoreItem>(
+            notInMemory.Select(GetStoreItemCacheKey), cancellationToken);
+
+        List<uint> toFetch = [];
+        foreach (uint appId in notInMemory)
+        {
+            if (cached.TryGetValue(GetStoreItemCacheKey(appId), out CachedValue<StoreItem>? value))
+            {
+                items[appId] = value.Value;
+                _storeItems[appId] = value.Value;
+                if (value.IsFresh)
+                    continue;
+            }
+
+            toFetch.Add(appId);
+        }
+
+        foreach (uint[] batch in toFetch.Chunk(StoreItemBatchSize))
+        {
+            try
+            {
+                foreach ((uint appId, StoreItem item) in await FetchStoreItems(batch, cancellationToken))
+                {
+                    items[appId] = item;
+                    _storeItems[appId] = item;
+                    await _cacheService.SetAsync(GetStoreItemCacheKey(appId), item, StoreItemExpiration, cancellationToken);
+                }
+            }
+            catch (HttpRequestException) when (batch.All(items.ContainsKey))
+            {
+                // Steam could not be reached, but every game in this batch still has its expired data.
+            }
+        }
+
+        return items;
+    }
+
+    private static string GetStoreItemCacheKey(uint appId) => $"store_item_{appId}";
+
+    // One store request returns the tags, release date, developers and publishers of many games at once.
+    // This service has no strict rate limit, unlike the store page API (appdetails).
+    private async Task<Dictionary<uint, StoreItem>> FetchStoreItems(
+        IReadOnlyCollection<uint> appIds,
+        CancellationToken cancellationToken)
+    {
+        Dictionary<int, string> tagNames = await GetStoreTagNames();
+
+        string request = JsonSerializer.Serialize(new
+        {
+            ids = appIds.Select(appId => new { appid = appId }),
+            context = new { language = "english", country_code = "US" },
+            data_request = new { include_tag_count = 20, include_release = true, include_basic_info = true }
+        });
+        string url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" +
+                     Uri.EscapeDataString(request);
+
+        using HttpResponseMessage response = await _httpClient.GetAsync(url, cancellationToken);
+        response.EnsureSuccessStatusCode();
+
+        string json = await response.Content.ReadAsStringAsync(cancellationToken);
+        using JsonDocument document = JsonDocument.Parse(json);
+
+        // Games the store does not know get empty data, so they are not asked for again every time.
+        Dictionary<uint, StoreItem> items = appIds.ToDictionary(appId => appId, _ => new StoreItem());
+
+        if (!document.RootElement.TryGetProperty("response", out JsonElement body) ||
+            !body.TryGetProperty("store_items", out JsonElement storeItems) ||
+            storeItems.ValueKind != JsonValueKind.Array)
+        {
+            return items;
+        }
+
+        foreach (JsonElement storeItem in storeItems.EnumerateArray())
+        {
+            if (storeItem.TryGetProperty("appid", out JsonElement appIdElement) &&
+                appIdElement.TryGetUInt32(out uint appId) &&
+                items.ContainsKey(appId))
+            {
+                items[appId] = ReadStoreItem(storeItem, tagNames);
+            }
+        }
+
+        return items;
+    }
+
+    private static StoreItem ReadStoreItem(JsonElement storeItem, Dictionary<int, string> tagNames)
+    {
+        // Tags come ordered by how many players applied them; the order is kept.
+        List<string> tags = storeItem.TryGetProperty("tags", out JsonElement tagArray) && tagArray.ValueKind == JsonValueKind.Array
+            ? tagArray.EnumerateArray()
+                .Where(tag => tag.TryGetProperty("tagid", out _))
+                .Select(tag => tagNames.GetValueOrDefault(tag.GetProperty("tagid").GetInt32()))
+                .OfType<string>()
+                .Where(name => name.Length > 0)
+                .ToList()
+            : [];
+
+        DateTimeOffset? releaseDate = null;
+        bool isComingSoon = false;
+        if (storeItem.TryGetProperty("release", out JsonElement release) && release.ValueKind == JsonValueKind.Object)
+        {
+            if ((release.TryGetProperty("steam_release_date", out JsonElement date) ||
+                 release.TryGetProperty("original_release_date", out date)) &&
+                date.TryGetInt64(out long seconds) && seconds > 0)
+            {
+                releaseDate = DateTimeOffset.FromUnixTimeSeconds(seconds);
+            }
+
+            isComingSoon = release.TryGetProperty("is_coming_soon", out JsonElement comingSoon) &&
+                           comingSoon.ValueKind == JsonValueKind.True;
+        }
+
+        JsonElement basicInfo = storeItem.TryGetProperty("basic_info", out JsonElement info) ? info : default;
+
+        return new StoreItem
+        {
+            Tags = tags,
+            ReleaseDate = releaseDate,
+            IsComingSoon = isComingSoon || releaseDate > DateTimeOffset.UtcNow,
+            Developers = ReadCompanyNames(basicInfo, "developers"),
+            Publishers = ReadCompanyNames(basicInfo, "publishers")
+        };
+    }
+
+    private static List<string> ReadCompanyNames(JsonElement basicInfo, string propertyName) =>
+        basicInfo.ValueKind == JsonValueKind.Object &&
+        basicInfo.TryGetProperty(propertyName, out JsonElement companies) &&
+        companies.ValueKind == JsonValueKind.Array
+            ? companies.EnumerateArray()
+                .Select(company => company.TryGetProperty("name", out JsonElement name) ? name.GetString() : null)
+                .OfType<string>()
+                .Where(name => name.Length > 0)
+                .ToList()
+            : [];
+
+    private async Task<Dictionary<int, string>> GetStoreTagNames()
+    {
+        return await _cacheService.GetOrFetchAsync(
+            key: "store_tag_names",
+            expiration: TimeSpan.FromDays(30),
+            returnExpiredWhileRefreshing: true,
+            fetch: FetchStoreTagNames);
+    }
+
+    private async Task<Dictionary<int, string>> FetchStoreTagNames()
+    {
+        using HttpResponseMessage response =
+            await _httpClient.GetAsync("https://api.steampowered.com/IStoreService/GetTagList/v1/?language=english");
+        response.EnsureSuccessStatusCode();
+
+        string json = await response.Content.ReadAsStringAsync();
+        using JsonDocument document = JsonDocument.Parse(json);
+
+        return document.RootElement
+            .GetProperty("response")
+            .GetProperty("tags")
+            .EnumerateArray()
+            .ToDictionary(tag => tag.GetProperty("tagid").GetInt32(), tag => tag.GetProperty("name").GetString() ?? string.Empty);
     }
 
     private Game CreateGameObject(OwnedGameModel ownedGameModel)

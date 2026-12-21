@@ -10,6 +10,8 @@ public static class UiStartupExtensions
         this IServiceCollection services)
     {
         services.AddSingleton<NavigationService>();
+        services.AddSingleton<FileDialogService>();
+        services.AddSingleton<BingoPageRequest>();
         services.AddTransient<MainViewModel>();
         services.AddTransient<HomeViewModel>();
         services.AddTransient<BingoViewModel>();

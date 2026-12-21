@@ -23,7 +23,7 @@
                         Theme="{StaticResource PlainButtonTheme}"
                         Classes="primary-button"
                         VerticalAlignment="Top"
-                        Command="{Binding OpenBingoBoardCommand}">
+                        Command="{Binding CreateBingoBoardCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <PathIcon Data="{x:Static models:AppIcons.Plus}" />
                         <TextBlock Text="Create a board" VerticalAlignment="Center" />
@@ -81,43 +81,21 @@
                     </Grid>
                 </Border>
 
-                <Border Grid.Column="2" Classes="home-card" Padding="22,18">
+                <!-- The board opened last -->
+                <Border Grid.Column="2" Classes="home-card" Padding="22,18" IsVisible="{Binding HasActiveBoard}">
                     <StackPanel Spacing="12">
                         <StackPanel Spacing="4">
                             <TextBlock Classes="section-label" Text="YOUR ACTIVE BOARD" />
-                            <TextBlock Classes="board-title" Text="{Binding ActiveBoardTitle}" />
+                            <TextBlock Classes="board-title"
+                                       Text="{Binding ActiveBoard.Title, FallbackValue=''}"
+                                       TextTrimming="CharacterEllipsis" />
                         </StackPanel>
 
-                        <ItemsControl ItemsSource="{Binding ActiveBoardTiles}" Height="190">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <UniformGrid Columns="5" Rows="5" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="componentViewModels:BingoTileViewModel">
-                                    <Border Classes="bingo-tile"
-                                            Classes.completed="{Binding IsCompleted}"
-                                            Classes.free-space="{Binding IsFreeSpace}">
-                                        <Panel>
-                                            <Image Source="{Binding Game.Image}"
-                                                   Stretch="UniformToFill"
-                                                   IsVisible="{Binding HasGame}" />
-                                            <PathIcon Data="{x:Static models:AppIcons.Check}"
-                                                      IsVisible="{Binding IsCompleted}" />
-                                            <PathIcon Data="{x:Static models:AppIcons.Star}"
-                                                      IsVisible="{Binding IsFreeSpace}" />
-                                            <PathIcon Data="{x:Static models:AppIcons.Plus}"
-                                                      IsVisible="{Binding IsEmpty}" />
-                                        </Panel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <components:BingoBoardPreview DataContext="{Binding ActiveBoard}" Height="190" />
 
                         <Grid ColumnDefinitions="*,Auto">
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Classes="board-score" Text="{Binding CompletedTileText}" />
+                                <TextBlock Classes="board-score" Text="{Binding ActiveBoard.CompletedText, FallbackValue=''}" />
                                 <TextBlock Classes="caption"
                                            Text="tiles complete"
                                            VerticalAlignment="Bottom"
@@ -128,13 +106,33 @@
                                     Theme="{StaticResource PlainButtonTheme}"
                                     Classes="accent-link"
                                     VerticalAlignment="Center"
-                                    Command="{Binding OpenBingoBoardCommand}">
+                                    Command="{Binding OpenBingoBoardCommand}"
+                                    CommandParameter="{Binding ActiveBoard}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <TextBlock Text="Open board" VerticalAlignment="Center" />
                                     <PathIcon Data="{x:Static models:AppIcons.ArrowRight}" />
                                 </StackPanel>
                             </Button>
                         </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- No board yet -->
+                <Border Grid.Column="2" Classes="home-card" Padding="22,18" IsVisible="{Binding !HasActiveBoard}">
+                    <StackPanel Spacing="12" VerticalAlignment="Center">
+                        <TextBlock Classes="section-label" Text="BINGO" />
+                        <TextBlock Classes="board-title" Text="No board yet" />
+                        <TextBlock Classes="page-subtitle"
+                                   TextWrapping="Wrap"
+                                   Text="Make a bingo board with your own categories, or import one a friend shared." />
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="accent-link"
+                                Command="{Binding CreateBingoBoardCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="Create a board" VerticalAlignment="Center" />
+                                <PathIcon Data="{x:Static models:AppIcons.ArrowRight}" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Border>
             </Grid>

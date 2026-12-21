@@ -6,6 +6,7 @@ using Nectar.Domain.Models;
 using Nectar.Public.Services;
 using Nectar.Public.ViewModels.Components;
 using Nectar.Public.Views;
+using Nectar.Services.Bingo.Boards;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
 using Steam.Models.SteamCommunity;
@@ -16,11 +17,17 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
 {
     private const int RecentHuntCount = 3;
     private const int HeroImageDecodeWidth = 1600;
-    private const int BingoBoardSize = 5;
+    private const int NewBoardSize = 5;
 
     private readonly ISteamApi _steamApi;
     private readonly SteamIconCacheService _iconCacheService;
     private readonly NavigationService _navigationService;
+    private readonly BingoBoardService _boardService;
+    private readonly BingoPageRequest _bingoPageRequest;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveBoard))]
+    private BingoBoardCardViewModel? _activeBoard;
 
     [ObservableProperty]
     private string _welcomeText = "Welcome back";
@@ -39,16 +46,19 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
     public HomeViewModel(
         ISteamApi steamApi,
         SteamIconCacheService iconCacheService,
-        NavigationService navigationService)
+        NavigationService navigationService,
+        BingoBoardService boardService,
+        BingoPageRequest bingoPageRequest)
     {
         _steamApi = steamApi;
         _iconCacheService = iconCacheService;
         _navigationService = navigationService;
-
-        ActiveBoardTiles = new ObservableCollection<BingoTileViewModel>(CreateSampleBoardTiles([]));
+        _boardService = boardService;
+        _bingoPageRequest = bingoPageRequest;
 
         _ = LoadProfileAsync();
         _ = LoadGamesAsync();
+        _ = LoadBingoBoardsAsync();
     }
 
     public bool HasLastPlayedGame => LastPlayedGame is not null;
@@ -56,18 +66,49 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
 
     public ObservableCollection<GameCardViewModel> RecentHunts { get; } = [];
 
-    // Bingo boards do not exist yet, so the home page previews a sample board.
-    public string ActiveBoardTitle => "Buzzingo 2027";
-    public ObservableCollection<BingoTileViewModel> ActiveBoardTiles { get; }
-    public int CompletedTileCount => ActiveBoardTiles.Count(tile => tile.IsCompleted);
-    public string CompletedTileText => $"{CompletedTileCount} / {ActiveBoardTiles.Count}";
+    // The board opened last; all boards are listed on the bingo page.
+    public bool HasActiveBoard => ActiveBoard is not null;
 
     [RelayCommand]
     private void OpenGameDetails(GameCardViewModel game) =>
         _navigationService.OpenPage(new GameDetailsViewModel(game, "Home", _steamApi, _navigationService));
 
     [RelayCommand]
-    private void OpenBingoBoard() => _navigationService.OpenSection(typeof(BingoViewModel));
+    private void OpenBingoBoard(BingoBoardCardViewModel board)
+    {
+        _bingoPageRequest.OpenBoard(board.Save.Template.Id);
+        _navigationService.OpenSection(typeof(BingoViewModel));
+    }
+
+    [RelayCommand]
+    private void CreateBingoBoard()
+    {
+        _bingoPageRequest.CreateBoard(NewBoardSize);
+        _navigationService.OpenSection(typeof(BingoViewModel));
+    }
+
+    private async Task LoadBingoBoardsAsync()
+    {
+        try
+        {
+            BingoSave? lastOpened = (await _boardService.LoadSavesAsync())
+                .MaxBy(save => save.LastOpenedAt ?? save.ImportedAt);
+
+            if (lastOpened is null)
+                return;
+
+            ActiveBoard = new BingoBoardCardViewModel(lastOpened, OpenBingoBoardCommand);
+            await ActiveBoard.LoadImagesAsync(_iconCacheService);
+        }
+        catch (InvalidOperationException)
+        {
+            // No Steam account is connected, so there are no boards to show.
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
+    }
 
     private async Task LoadProfileAsync()
     {
@@ -102,12 +143,6 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
                 RecentHunts.Add(game);
             }
 
-            ActiveBoardTiles.Clear();
-            foreach (BingoTileViewModel tile in CreateSampleBoardTiles(recentGames))
-            {
-                ActiveBoardTiles.Add(tile);
-            }
-
             IsLoading = false;
 
             List<Task> loadTasks = recentGames.Select(game => game.LoadDetailsAsync()).ToList();
@@ -128,24 +163,5 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
     private async Task LoadLastPlayedGameImageAsync(GameCardViewModel game)
     {
         LastPlayedGameImage = await _iconCacheService.GetHeroArtworkAsync(game.Game.AppId, HeroImageDecodeWidth);
-    }
-
-    private static IEnumerable<BingoTileViewModel> CreateSampleBoardTiles(IReadOnlyList<GameCardViewModel> games)
-    {
-        int[] completedTiles = [0, 6, 8, 16];
-        int[] gameTiles = [1, 5, 11, 17, 22];
-        int freeSpaceTile = BingoBoardSize * BingoBoardSize / 2;
-
-        for (int index = 0; index < BingoBoardSize * BingoBoardSize; index++)
-        {
-            int gameTileIndex = Array.IndexOf(gameTiles, index);
-
-            yield return new BingoTileViewModel
-            {
-                IsCompleted = completedTiles.Contains(index),
-                IsFreeSpace = index == freeSpaceTile,
-                Game = gameTileIndex >= 0 && games.Count > 0 ? games[gameTileIndex % games.Count] : null
-            };
-        }
     }
 }
