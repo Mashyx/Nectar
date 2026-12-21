@@ -1,7 +1,11 @@
 ﻿using System.Globalization;
+using System.Windows.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nectar.Domain.Models;
+using Nectar.Public.Models;
+using Nectar.Services;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
 
@@ -11,6 +15,14 @@ public partial class GameCardViewModel : ObservableObject
 {
     private readonly SteamIconCacheService _iconCacheService;
     private readonly ISteamApi _steamApi;
+
+    // A large library starts hundreds of loads at once; the limits keep Steam, the disk cache and the
+    // thread pool from being flooded so the games on screen finish first.
+    private static readonly SemaphoreSlim ImageLoadLimiter = new(6);
+    private static readonly SemaphoreSlim DataLoadLimiter = new(8);
+
+    private Task? _imageLoad;
+    private Task? _dataLoad;
 
     [ObservableProperty]
     private Bitmap? _image;
@@ -30,6 +42,9 @@ public partial class GameCardViewModel : ObservableObject
     }
 
     public Game Game { get; }
+
+    /// <summary>What clicking the card does; set by the page that shows it.</summary>
+    public ICommand? OpenCommand { get; init; }
 
     public string Title => Game.Title;
     public string Platform => "Steam";
@@ -81,22 +96,105 @@ public partial class GameCardViewModel : ObservableObject
     public bool IsInProgress => Status == GameStatus.InProgress;
     public bool IsNotStarted => Status == GameStatus.NotStarted;
 
-    public async Task LoadDetailsAsync()
+    public Geometry StatusIcon => Status switch
     {
+        GameStatus.Completed => AppIcons.Check,
+        GameStatus.InProgress => AppIcons.FilledCircle,
+        _ => AppIcons.OutlinedCircle
+    };
+
+    /// <summary>Loads the artwork and the data together, for places that show only a few cards.</summary>
+    public Task LoadDetailsAsync() => Task.WhenAll(EnsureImageLoadedAsync(), LoadDataAsync());
+
+    /// <summary>Loads the card artwork once; later calls return the same load.</summary>
+    public Task EnsureImageLoadedAsync() => _imageLoad ??= LoadImageAsync();
+
+    private async Task LoadImageAsync()
+    {
+        await ImageLoadLimiter.WaitAsync();
         try
         {
             Image = await _iconCacheService.GetCardArtworkAsync(Game.AppId);
-
-            SetAchievementCounts(
-                await _steamApi.GetUserAchievementsForGame(Game.AppId),
-                await _steamApi.GetTotalAchievementsForGame(Game.AppId));
-
-            Genres = await _steamApi.GetGenresForGame(Game.AppId);
         }
         catch (Exception exception)
         {
             Console.WriteLine(exception);
         }
+        finally
+        {
+            ImageLoadLimiter.Release();
+        }
+    }
+
+    /// <summary>Shows values read from the cache right away, before anything is fetched.</summary>
+    public void ApplyCachedData(CachedGameData data)
+    {
+        if (data.UnlockedAchievements is not null && data.TotalAchievements is not null)
+            SetAchievementCounts(data.UnlockedAchievements.Value, data.TotalAchievements.Value);
+
+        if (data.Genres is not null)
+            SetGenres(data.Genres.Value);
+    }
+
+    /// <summary>
+    /// Loads the achievement counts and genres, which tabs, filters and sorting depend on. With cached data given,
+    /// fresh values are kept as they are and expired ones are fetched from Steam directly; without it, the cache
+    /// decides. A load that is still running is reused.
+    /// </summary>
+    public Task LoadDataAsync(CachedGameData? cached = null)
+    {
+        if (_dataLoad is { IsCompleted: false })
+            return _dataLoad;
+
+        return _dataLoad = LoadDataCoreAsync(cached);
+    }
+
+    private async Task LoadDataCoreAsync(CachedGameData? cached)
+    {
+        await DataLoadLimiter.WaitAsync();
+        try
+        {
+            uint appId = Game.AppId;
+            Task<int> unlockedCount = LoadValue(cached?.UnlockedAchievements,
+                forceRefresh => _steamApi.GetUserAchievementsForGame(appId, forceRefresh));
+            Task<int> totalCount = LoadValue(cached?.TotalAchievements,
+                forceRefresh => _steamApi.GetTotalAchievementsForGame(appId, forceRefresh));
+            Task<List<string>> genres = LoadValue(cached?.Genres,
+                forceRefresh => _steamApi.GetGenresForGame(appId, forceRefresh));
+
+            try
+            {
+                await Task.WhenAll(unlockedCount, totalCount, genres);
+            }
+            catch (Exception exception)
+            {
+                Console.WriteLine(exception);
+            }
+
+            // One failed call should not hide what the other calls found.
+            if (unlockedCount.IsCompletedSuccessfully && totalCount.IsCompletedSuccessfully)
+                SetAchievementCounts(unlockedCount.Result, totalCount.Result);
+
+            if (genres.IsCompletedSuccessfully)
+                SetGenres(genres.Result);
+        }
+        finally
+        {
+            DataLoadLimiter.Release();
+        }
+    }
+
+    // An expired value is fetched with a forced refresh: the cache would otherwise hand back the expired value
+    // and refresh in the background, and this long-lived card would never see the new one.
+    private static Task<T> LoadValue<T>(CachedValue<T>? cached, Func<bool, Task<T>> fetch) =>
+        cached is { IsFresh: true }
+            ? Task.FromResult(cached.Value)
+            : fetch(cached is not null);
+
+    private void SetGenres(IReadOnlyList<string> genres)
+    {
+        if (!genres.SequenceEqual(Genres))
+            Genres = genres;
     }
 
     public void SetAchievementCounts(int unlockedCount, int totalCount)
@@ -119,6 +217,7 @@ public partial class GameCardViewModel : ObservableObject
         OnPropertyChanged(nameof(IsCompleted));
         OnPropertyChanged(nameof(IsInProgress));
         OnPropertyChanged(nameof(IsNotStarted));
+        OnPropertyChanged(nameof(StatusIcon));
         OnPropertyChanged(nameof(Status));
     }
 }

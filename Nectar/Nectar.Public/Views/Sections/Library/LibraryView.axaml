@@ -111,8 +111,7 @@
                         <ItemsControl ItemsSource="{Binding Games}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <UniformGrid Rows="1"
-                                                 Columns="{Binding $parent[UserControl].((viewModels:LibraryViewModel)DataContext).ColumnCount}" />
+                                    <UniformGrid Rows="1" Columns="{Binding ColumnCount}" />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
@@ -121,7 +120,7 @@
                                             Classes="game-card"
                                             Margin="8"
                                             AutomationProperties.Name="{Binding Title}"
-                                            Command="{Binding $parent[UserControl].((viewModels:LibraryViewModel)DataContext).OpenGameDetailsCommand}"
+                                            Command="{Binding OpenCommand}"
                                             CommandParameter="{Binding}">
                                         <components:GameCard />
                                     </Button>

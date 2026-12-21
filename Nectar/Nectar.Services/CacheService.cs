@@ -101,6 +101,33 @@ public class CacheService
         return cachedEntry is null ? null : Deserialize<T>(cachedEntry.JsonData);
     }
 
+    /// <summary>
+    /// Reads many cached values in one query, expired ones included, without fetching anything.
+    /// Keys without a readable cached value are left out of the result.
+    /// </summary>
+    public async Task<Dictionary<string, CachedValue<T>>> GetManyCachedAsync<T>(
+        IEnumerable<string> keys,
+        CancellationToken cancellationToken = default)
+    {
+        List<CacheEntry> entries = await _repository.GetManyAsync(keys.ToList(), cancellationToken);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Dictionary<string, CachedValue<T>> values = new();
+
+        foreach (CacheEntry entry in entries)
+        {
+            try
+            {
+                values[entry.Key] = new CachedValue<T>(Deserialize<T>(entry.JsonData), entry.ExpiresAt > now);
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+            {
+                // An unreadable entry counts as missing, so it is fetched again.
+            }
+        }
+
+        return values;
+    }
+
     public async Task SetAsync<T>(
         string key,
         T value,

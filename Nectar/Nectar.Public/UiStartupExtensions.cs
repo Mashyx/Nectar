@@ -14,7 +14,7 @@ public static class UiStartupExtensions
         services.AddTransient<HomeViewModel>();
         services.AddTransient<BingoViewModel>();
         services.AddTransient<SettingsViewModel>();
-        services.AddTransient<LibraryViewModel>();
+        services.AddSingleton<LibraryViewModel>();
         return services;
     }
 }

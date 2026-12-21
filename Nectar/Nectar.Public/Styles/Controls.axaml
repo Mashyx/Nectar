@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:components="clr-namespace:Nectar.Public.Views.Components">
 
     <!-- Window title bar: the app draws its own branding in the sidebar, so only the caption buttons stay. -->
     <Style Selector="Panel#PART_TitleTextPanel > TextBlock">
@@ -308,6 +309,12 @@
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
     </Style>
 
+    <Style Selector="components|ProgressStrip.achievement-progress">
+        <Setter Property="Height" Value="4" />
+        <Setter Property="TrackBrush" Value="{DynamicResource ProgressTrackBrush}" />
+        <Setter Property="FillBrush" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
     <Style Selector="TextBlock.card-title">
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -336,6 +343,12 @@
         <Setter Property="Width" Value="9" />
         <Setter Property="Height" Value="9" />
         <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- The in-progress dot is drawn smaller than the other status icons. -->
+    <Style Selector="StackPanel.game-status.in-progress > PathIcon">
+        <Setter Property="Width" Value="5" />
+        <Setter Property="Height" Value="5" />
     </Style>
 
     <Style Selector="StackPanel.game-status.in-progress">
