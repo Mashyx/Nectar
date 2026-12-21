@@ -241,7 +241,8 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             return game.AppId != current.AppId ||
                    game.Title != current.Title ||
                    game.PlaytimeInMinutes != current.PlaytimeInMinutes ||
-                   game.RecentPlaytimeInMinutes != current.RecentPlaytimeInMinutes;
+                   game.RecentPlaytimeInMinutes != current.RecentPlaytimeInMinutes ||
+                   game.LastPlayedAt != current.LastPlayedAt;
         }).Any();
 
     private void ReplaceGames(List<Game> games)
@@ -377,7 +378,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
                 .OrderByDescending(game => game.AchievementProgress)
                 .ThenBy(game => game.Title, StringComparer.OrdinalIgnoreCase),
             _ => games
-                .OrderByDescending(game => game.RecentPlaytimeInMinutes)
+                .OrderByDescending(game => game.LastPlayedAt ?? DateTimeOffset.MinValue)
                 .ThenByDescending(game => game.PlaytimeInMinutes)
                 .ThenBy(game => game.Title, StringComparer.OrdinalIgnoreCase)
         };

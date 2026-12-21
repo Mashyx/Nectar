@@ -50,6 +50,7 @@ public partial class GameCardViewModel : ObservableObject
     public string Platform => "Steam";
     public int PlaytimeInMinutes => Game.PlaytimeInMinutes;
     public int RecentPlaytimeInMinutes => Game.RecentPlaytimeInMinutes;
+    public DateTimeOffset? LastPlayedAt => Game.LastPlayedAt;
 
     public string PlaytimeHours => (PlaytimeInMinutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture);
     public string PlaytimeText => $"{PlaytimeHours} h played";

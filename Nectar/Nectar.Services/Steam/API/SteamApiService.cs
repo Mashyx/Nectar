@@ -126,7 +126,10 @@ public class SteamApiService : ISteamApi
                 Title = ReadString(game, "name") ?? $"App {game.GetProperty("appid").GetUInt32()}",
                 IconHash = ReadString(game, "img_icon_url") ?? string.Empty,
                 PlaytimeInMinutes = ReadInt(game, "playtime_forever"),
-                RecentPlaytimeInMinutes = ReadInt(game, "playtime_2weeks")
+                RecentPlaytimeInMinutes = ReadInt(game, "playtime_2weeks"),
+                LastPlayedAt = ReadInt(game, "rtime_last_played") is > 0 and int lastPlayed
+                    ? DateTimeOffset.FromUnixTimeSeconds(lastPlayed)
+                    : null
             })
             .ToList();
     }

@@ -131,7 +131,7 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
             List<Game> games = await _steamApi.GetUserLibrary();
 
             List<GameCardViewModel> recentGames = games
-                .OrderByDescending(game => game.RecentPlaytimeInMinutes)
+                .OrderByDescending(game => game.LastPlayedAt ?? DateTimeOffset.MinValue)
                 .ThenByDescending(game => game.PlaytimeInMinutes)
                 .Take(RecentHuntCount + 1)
                 .Select(game => new GameCardViewModel(game, _iconCacheService, _steamApi))
