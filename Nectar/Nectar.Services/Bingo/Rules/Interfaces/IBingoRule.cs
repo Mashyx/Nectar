@@ -10,6 +10,7 @@ namespace Nectar.Services.Bingo.Rules;
 [JsonDerivedType(typeof(NewDeveloperOrPublisherRule), "newDeveloperOrPublisher")]
 [JsonDerivedType(typeof(StartedButUnfinishedRule), "startedButUnfinished")]
 [JsonDerivedType(typeof(AlwaysRule), "always")]
+[JsonDerivedType(typeof(RandomGameRule), "randomGame")]
 [JsonDerivedType(typeof(AnyOfRule), "anyOf")]
 [JsonDerivedType(typeof(AllOfRule), "allOf")]
 public interface IBingoRule

@@ -8,7 +8,8 @@ public enum BingoRuleKind
     TitleStartsWithPlayerName,
     NewDeveloperOrPublisher,
     StartedButUnfinished,
-    Always
+    Always,
+    RandomGame
 }
 
 /// <summary>A kind of rule a board maker can pick for a cell, with the text the picker shows for it.</summary>
@@ -29,7 +30,9 @@ public sealed record BingoRuleOption(BingoRuleKind Kind, string Title, string Ex
         new(BingoRuleKind.StartedButUnfinished, "Started before the bingo, not finished",
             "At least one achievement, but not all, was unlocked before the bingo started."),
         new(BingoRuleKind.Always, "Any game (free space)",
-            "Every game counts.")
+            "Every game counts."),
+        new(BingoRuleKind.RandomGame, "Random game",
+            "Nectar rolls a game for you from your unfinished games, and you can roll again until you like it.")
     ];
 
     public static BingoRuleOption Get(BingoRuleKind kind) => All.First(option => option.Kind == kind);

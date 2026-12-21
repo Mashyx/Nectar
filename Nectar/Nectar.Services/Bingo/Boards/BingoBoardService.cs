@@ -84,6 +84,36 @@ public sealed class BingoBoardService
         File.Move(tempPath, path, overwrite: true);
     }
 
+    /// <summary>
+    /// The board Home shows. Kept in one small file per account, so there is never more than one: the board
+    /// made active last, or the one opened last while none was chosen or the chosen one is gone.
+    /// </summary>
+    public async Task<Guid?> GetActiveBoardIdAsync(CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<BingoSave> saves = await LoadSavesAsync(cancellationToken);
+        string path = GetActiveBoardPath(GetCurrentSteamId());
+
+        if (File.Exists(path) &&
+            Guid.TryParse((await File.ReadAllTextAsync(path, cancellationToken)).Trim(), out Guid chosen) &&
+            saves.Any(save => save.Template.Id == chosen))
+        {
+            return chosen;
+        }
+
+        return saves.MaxBy(save => save.LastOpenedAt ?? save.ImportedAt)?.Template.Id;
+    }
+
+    /// <summary>Makes one board the active board of the account.</summary>
+    public async Task SetActiveAsync(Guid templateId, CancellationToken cancellationToken = default)
+    {
+        string path = GetActiveBoardPath(GetCurrentSteamId());
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        string tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        await File.WriteAllTextAsync(tempPath, templateId.ToString(), cancellationToken);
+        File.Move(tempPath, path, overwrite: true);
+    }
+
     public void DeleteSave(Guid templateId)
     {
         string path = GetSavePath(GetCurrentSteamId(), templateId);
@@ -153,6 +183,10 @@ public sealed class BingoBoardService
 
     private string GetAccountDirectory(string steamId) =>
         Path.Combine(_boardsDirectory, steamId);
+
+    // Next to the account's folder, not in it, as that folder only holds boards.
+    private string GetActiveBoardPath(string steamId) =>
+        Path.Combine(_boardsDirectory, $"{steamId}.active");
 
     private string GetSavePath(string steamId, Guid templateId) =>
         Path.Combine(GetAccountDirectory(steamId), $"{templateId:N}.json");

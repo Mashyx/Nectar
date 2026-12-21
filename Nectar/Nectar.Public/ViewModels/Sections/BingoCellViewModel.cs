@@ -25,7 +25,7 @@ public partial class BingoCellViewModel : ObservableObject
     private string _category = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsTagRule), nameof(IsYearRule), nameof(Rule), nameof(RuleSummary), nameof(HasRule))]
+    [NotifyPropertyChangedFor(nameof(IsTagRule), nameof(IsYearRule), nameof(IsRandomRule), nameof(CanPickGame), nameof(CanRoll), nameof(Rule), nameof(RuleSummary), nameof(HasRule))]
     private BingoRuleOption _selectedRuleOption = BingoRuleOption.Get(BingoRuleKind.Manual);
 
     [ObservableProperty]
@@ -60,7 +60,7 @@ public partial class BingoCellViewModel : ObservableObject
     private Bitmap? _image;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCompleted), nameof(IsNotCompleted), nameof(StatusText), nameof(HasStatus))]
+    [NotifyPropertyChangedFor(nameof(IsCompleted), nameof(IsNotCompleted), nameof(StatusText), nameof(HasStatus), nameof(CanPickGame), nameof(CanRoll))]
     private BingoCellStatus _status;
 
     private int _unlockedAchievements;
@@ -143,6 +143,12 @@ public partial class BingoCellViewModel : ObservableObject
 
     public bool IsTagRule => SelectedRuleOption.Kind == BingoRuleKind.Tags;
     public bool IsYearRule => SelectedRuleOption.Kind == BingoRuleKind.ReleaseYear;
+    public bool IsRandomRule => Rule is RandomGameRule;
+
+    /// <summary>The game is chosen from a list: not for a random rule, and not once the cell is done.</summary>
+    public bool CanPickGame => !IsCompleted && !IsRandomRule;
+
+    public bool CanRoll => !IsCompleted && IsRandomRule;
 
     public string NumberText => Number.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
 
@@ -224,6 +230,7 @@ public partial class BingoCellViewModel : ObservableObject
             BingoRuleKind.NewDeveloperOrPublisher => new NewDeveloperOrPublisherRule(),
             BingoRuleKind.StartedButUnfinished => new StartedButUnfinishedRule(),
             BingoRuleKind.Always => new AlwaysRule(),
+            BingoRuleKind.RandomGame => new RandomGameRule(),
             _ => null
         };
     }

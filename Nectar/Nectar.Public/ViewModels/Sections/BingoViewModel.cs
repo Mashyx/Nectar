@@ -65,6 +65,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
     private string? _statusMessage;
 
+    [ObservableProperty] private bool _isActiveBoard;
     [ObservableProperty] private string _boardSubtitle = string.Empty;
     [ObservableProperty] private string _boardDetails = string.Empty;
     [ObservableProperty] private string _totalHoursText = "0h";
@@ -78,8 +79,6 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
     // The game picker of the open cell: which games meet its rule, or why none are shown.
     [ObservableProperty] private bool _isFindingGames;
-    [ObservableProperty] private bool _showAllGames;
-    [ObservableProperty] private bool _canShowAllGames;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGamePickerMessage))]
@@ -149,7 +148,6 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     private void PrepareGamePicker()
     {
         GameSearchText = string.Empty;
-        ShowAllGames = false;
         GamePickerError = null;
         UpdateGameSearchResults();
 
@@ -158,7 +156,6 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     }
 
     partial void OnGameSearchTextChanged(string value) => UpdateGameSearchResults();
-    partial void OnShowAllGamesChanged(bool value) => UpdateGameSearchResults();
     partial void OnIsFindingGamesChanged(bool value) => UpdateGamePickerMessage(GetPickableGames().Count);
 
     // Opens what another page asked for (a board from Home, or a new board); otherwise the overview of all boards.
@@ -194,9 +191,13 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     private async Task LoadBoardsAsync()
     {
         List<BingoBoardCardViewModel> boards = (await _boardService.LoadSavesAsync())
-            .OrderByDescending(save => save.LastOpenedAt ?? save.ImportedAt)
-            .Select(save => new BingoBoardCardViewModel(save, OpenBoardCommand, DeleteBoardCommand))
+            .OrderByDescending(save => save.ImportedAt)
+            .Select(save => new BingoBoardCardViewModel(save, OpenBoardCommand, DeleteBoardCommand, MakeActiveCommand))
             .ToList();
+
+        Guid? activeId = await _boardService.GetActiveBoardIdAsync();
+        foreach (BingoBoardCardViewModel board in boards)
+            board.IsActive = board.Save.Template.Id == activeId;
 
         Boards.Clear();
         foreach (BingoBoardCardViewModel board in boards)
@@ -239,6 +240,44 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         StatusMessage = $"Deleted \"{board.Title}\".";
         OnPropertyChanged(nameof(HasBoards));
         OnPropertyChanged(nameof(HasNoBoards));
+    }
+
+    // Makes a board the one Home shows. The list keeps its order; only the markers change.
+    [RelayCommand]
+    private async Task MakeActive(BingoBoardCardViewModel board)
+    {
+        try
+        {
+            await _boardService.SetActiveAsync(board.Save.Template.Id);
+            foreach (BingoBoardCardViewModel card in Boards)
+                card.IsActive = ReferenceEquals(card, board);
+
+            IsActiveBoard = board.Save.Template.Id == _currentSave?.Template.Id;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+            StatusMessage = "The board could not be made active.";
+        }
+    }
+
+    // Makes the open board the active one.
+    [RelayCommand]
+    private async Task MakeCurrentBoardActive()
+    {
+        if (_currentSave is not { } save)
+            return;
+
+        try
+        {
+            await _boardService.SetActiveAsync(save.Template.Id);
+            IsActiveBoard = true;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+            StatusMessage = "The board could not be made active.";
+        }
     }
 
     [RelayCommand]
@@ -311,7 +350,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
             // Reading the board back runs the same checks an import does, so a board that is made can always be shared.
             template = BingoBoardSerializer.ReadTemplate(BingoBoardSerializer.WriteTemplate(template));
             await StartPlayingAsync(template);
-            StatusMessage = "Your board is ready. Use Export to share it with others.";
+            StatusMessage = "Your board is ready. Use Share board to send it to others.";
         }
         catch (BingoFormatException exception)
         {
@@ -362,6 +401,35 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         catch (Exception exception) when (exception is BingoFormatException or InvalidOperationException)
         {
             StatusMessage = exception.Message;
+        }
+    }
+
+    /// <summary>Set by the view: draws the board as it is on screen with the given title above it, or returns null when it cannot.</summary>
+    public Func<string, Bitmap?>? RenderBoardImage { get; set; }
+
+    [RelayCommand]
+    private async Task ExportImage()
+    {
+        if (_currentSave is null || RenderBoardImage is null)
+            return;
+
+        StatusMessage = null;
+
+        try
+        {
+            using Bitmap? image = RenderBoardImage(_currentSave.Template.Title);
+            if (image is null)
+            {
+                StatusMessage = "The board could not be drawn.";
+                return;
+            }
+
+            if (await _fileDialogService.SaveImageAsync($"{ToFileName(_currentSave.Template.Title)}.png", stream => image.Save(stream)))
+                StatusMessage = "Board image saved.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"The image could not be saved: {exception.Message}";
         }
     }
 
@@ -443,6 +511,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
             _ = LoadImageAsync(cell);
         }
 
+        IsActiveBoard = await _boardService.GetActiveBoardIdAsync() == save.Template.Id;
         HasSave = true;
         UpdateProgress();
         _ = LoadPlaytimeAsync();
@@ -503,6 +572,25 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         _ = LoadImageAsync(cell);
         await PersistAsync(save);
         await CheckCellAsync(save, cell);
+    }
+
+    // Rolls a game for a cell with the random rule. Rolling again gives another game when there is one.
+    [RelayCommand]
+    private async Task RollRandomGame()
+    {
+        if (SelectedCell is not { IsRandomRule: true, IsCompleted: false } cell || IsEditing)
+            return;
+
+        List<Game> options = GetPickableGames().Where(game => game.AppId != cell.AppId).ToList();
+        if (options.Count == 0)
+        {
+            GamePickerMessage = _hasLoadedUnfinishedGames
+                ? "There is no other game left to roll."
+                : "Still finding your games. Try again in a moment.";
+            return;
+        }
+
+        await AssignGame(options[Random.Shared.Next(options.Count)]);
     }
 
     [RelayCommand]
@@ -674,7 +762,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
     // While playing, the picker only offers games that meet the cell's rule. A cell without a rule, or one that
     // every game meets, offers every unfinished game.
-    private static bool NeedsMatching(BingoCellViewModel cell) => cell.Rule is not (null or AlwaysRule);
+    private static bool NeedsMatching(BingoCellViewModel cell) => cell.Rule is not (null or AlwaysRule or RandomGameRule);
 
     private async Task FindMatchingGamesAsync(BingoCellViewModel cell)
     {
@@ -747,7 +835,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
     private IReadOnlyList<Game> GetRuleMatchingGames()
     {
-        if (SelectedCell is not { } cell || !IsPlaying || !NeedsMatching(cell) || ShowAllGames || GamePickerError is not null)
+        if (SelectedCell is not { } cell || !IsPlaying || !NeedsMatching(cell) || GamePickerError is not null)
             return _unfinishedGames;
 
         return _matchingGames.TryGetValue(cell.CellId, out IReadOnlyList<Game>? matches) ? matches : [];
@@ -756,7 +844,6 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     private void UpdateGamePickerMessage(int pickableCount)
     {
         bool filtersByRule = SelectedCell is { } cell && IsPlaying && NeedsMatching(cell);
-        CanShowAllGames = filtersByRule && _hasLoadedUnfinishedGames && _unfinishedGamesError is null;
 
         if (SelectedCell is null || !IsPlaying)
             GamePickerMessage = null;
@@ -770,8 +857,6 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
                 : $"{pickableCount} games with achievements left to unlock.";
         else if (GamePickerError is not null)
             GamePickerMessage = GamePickerError;
-        else if (ShowAllGames)
-            GamePickerMessage = "Showing all your unfinished games, also those that do not meet this rule.";
         else if (IsFindingGames)
             GamePickerMessage = "Finding the games that meet this rule…";
         else if (pickableCount == 0)

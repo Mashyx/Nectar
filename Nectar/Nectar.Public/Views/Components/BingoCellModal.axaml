@@ -63,9 +63,11 @@
                                        Text="{Binding SelectedCell.SelectedRuleOption.Explanation}" />
 
                             <!-- The chosen tags, each with a small x to remove it -->
-                            <StackPanel DataContext="{Binding SelectedCell}"
-                                        x:DataType="viewModels:BingoCellViewModel"
-                                        IsVisible="{Binding IsTagRule}">
+                            <ContentControl Content="{Binding SelectedCell}"
+                                            IsVisible="{Binding SelectedCell.IsTagRule, FallbackValue=False}">
+                                <ContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="viewModels:BingoCellViewModel">
+                                        <StackPanel>
                                 <ItemsControl ItemsSource="{Binding ChosenTags}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -92,7 +94,10 @@
                                 <TextBlock Classes="field-description"
                                            Text="No tags chosen yet."
                                            IsVisible="{Binding !HasChosenTags}" />
-                            </StackPanel>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ContentControl.ContentTemplate>
+                            </ContentControl>
 
                             <!-- Steam's own tags: pick one to add it above -->
                             <ComboBox HorizontalAlignment="Stretch"
@@ -149,7 +154,7 @@
                         </Grid>
 
                         <TextBox Classes="search-box"
-                                 IsVisible="{Binding !SelectedCell.IsCompleted, FallbackValue=True}"
+                                 IsVisible="{Binding SelectedCell.CanPickGame, FallbackValue=True}"
                                  Text="{Binding GameSearchText}"
                                  PlaceholderText="Search your unfinished games..." />
 
@@ -159,14 +164,22 @@
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center"
                                        Text="{Binding GamePickerMessage}" />
-                            <CheckBox Grid.Column="1"
-                                      Content="Show all games"
-                                      FontSize="12"
-                                      IsVisible="{Binding CanShowAllGames}"
-                                      IsChecked="{Binding ShowAllGames}" />
                         </Grid>
 
-                        <Border Classes="bingo-game-list" IsVisible="{Binding !SelectedCell.IsCompleted, FallbackValue=True}">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="8"
+                                    IsVisible="{Binding SelectedCell.CanRoll, FallbackValue=False}">
+                            <Button Classes="primary-button"
+                                    Content="Roll a random game"
+                                    IsVisible="{Binding !SelectedCell.HasGame, FallbackValue=True}"
+                                    Command="{Binding RollRandomGameCommand}" />
+                            <Button Classes="toolbar-button"
+                                    Content="Roll again"
+                                    IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}"
+                                    Command="{Binding RollRandomGameCommand}" />
+                        </StackPanel>
+
+                        <Border Classes="bingo-game-list" IsVisible="{Binding SelectedCell.CanPickGame, FallbackValue=True}">
                             <!-- The whole library can be listed, so only the visible rows are created. -->
                             <ItemsControl x:Name="GameList" ItemsSource="{Binding GameSearchResults}" Height="220">
                                     <ItemsControl.Template>

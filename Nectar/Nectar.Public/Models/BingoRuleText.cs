@@ -7,7 +7,7 @@ public static class BingoRuleText
 {
     public static string Describe(IBingoRule? rule) => rule switch
     {
-        null => "Custom rule: you decide which game fits.",
+        null => "Custom rule: you decide.",
         TagRule { Tags.Count: 0 } => "Has one of the store tags you name.",
         TagRule tagRule => $"Store tag: {JoinAlternatives(tagRule.Tags)}",
         ReleaseYearRule { FromYear: var from, ToYear: var to } when from == to => $"Released in {from}.",
@@ -17,6 +17,7 @@ public static class BingoRuleText
         NewDeveloperOrPublisherRule => "The first game you play from its developer or publisher.",
         StartedButUnfinishedRule => "Started before the bingo but not finished, going by its achievements.",
         AlwaysRule => "Free space: any game counts.",
+        RandomGameRule => "Random game: Nectar rolls one for you, and you can roll again.",
         AnyOfRule anyOfRule => "One of: " + string.Join(" Or: ", anyOfRule.Rules.Select(Describe)),
         AllOfRule allOfRule => "All of: " + string.Join(" And: ", allOfRule.Rules.Select(Describe)),
         _ => "Checked by Nectar."

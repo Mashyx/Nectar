@@ -38,6 +38,32 @@ public sealed class FileDialogService
         return await reader.ReadToEndAsync();
     }
 
+    /// <summary>Lets the player choose where to save a PNG image. Returns false when they cancel.</summary>
+    public async Task<bool> SaveImageAsync(string suggestedFileName, Action<Stream> writeImage)
+    {
+        if (MainWindow is not { } window)
+            return false;
+
+        IStorageFile? file = await window.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Save board image",
+            SuggestedFileName = suggestedFileName,
+            DefaultExtension = "png",
+            FileTypeChoices = [FilePickerFileTypes.ImagePng],
+            ShowOverwritePrompt = true
+        });
+
+        if (file is null)
+            return false;
+
+        await using Stream stream = await file.OpenWriteAsync();
+        if (stream.CanSeek)
+            stream.SetLength(0);
+
+        writeImage(stream);
+        return true;
+    }
+
     /// <summary>Lets the player choose where to save a board file. Returns false when they cancel.</summary>
     public async Task<bool> SaveBingoBoardAsync(string suggestedFileName, string content)
     {

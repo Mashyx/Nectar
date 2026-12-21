@@ -78,6 +78,46 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
 
         // Loading starts when the view is shown (see Reload), so a visit always picks up the latest data.
         ActiveTab = Tabs[0];
+        RestorePreferences();
+    }
+
+    // True until the saved choices are read, so setting the defaults in the constructor does not overwrite them.
+    private bool _isRestoringPreferences = true;
+
+    // The tab, genre, sort order and filter of the last visit.
+    private void RestorePreferences()
+    {
+        if (LibraryPreferences.Load() is not { } preferences)
+        {
+            _isRestoringPreferences = false;
+            return;
+        }
+
+        try
+        {
+            ActiveTab = Tabs.FirstOrDefault(tab => tab.Title == preferences.Tab) ?? Tabs[0];
+            SelectedSortOption = AvailableSortOptions.FirstOrDefault(option => option.Title == preferences.Sort) ?? AvailableSortOptions[0];
+            ShowOnlyGamesWithAchievements = preferences.OnlyWithAchievements;
+
+            if (!string.IsNullOrEmpty(preferences.Genre) && preferences.Genre != AllGenresOption)
+            {
+                // The genre list fills up while the games load; the chosen one has to be in it already.
+                AddGenreOption(preferences.Genre);
+                SelectedGenre = preferences.Genre;
+            }
+        }
+        finally
+        {
+            _isRestoringPreferences = false;
+        }
+    }
+
+    private void SavePreferences()
+    {
+        if (_isRestoringPreferences)
+            return;
+
+        new LibraryPreferences(ActiveTab?.Title, SelectedGenre, SelectedSortOption.Title, ShowOnlyGamesWithAchievements).Save();
     }
 
     public IReadOnlyList<LibraryTabViewModel> Tabs { get; } =
@@ -111,12 +151,27 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             newValue.IsActive = true;
 
         ApplyFilters();
+        SavePreferences();
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilters();
-    partial void OnSelectedGenreChanged(string? value) => ApplyFilters();
-    partial void OnSelectedSortOptionChanged(LibrarySortOption value) => ApplyFilters();
-    partial void OnShowOnlyGamesWithAchievementsChanged(bool value) => ApplyFilters();
+    partial void OnSelectedGenreChanged(string? value)
+    {
+        ApplyFilters();
+        SavePreferences();
+    }
+
+    partial void OnSelectedSortOptionChanged(LibrarySortOption value)
+    {
+        ApplyFilters();
+        SavePreferences();
+    }
+
+    partial void OnShowOnlyGamesWithAchievementsChanged(bool value)
+    {
+        ApplyFilters();
+        SavePreferences();
+    }
     partial void OnColumnCountChanged(int value) => UpdateRows();
 
     /// <summary>

@@ -1,4 +1,9 @@
-﻿using Avalonia.Controls;
+﻿using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Nectar.Public.ViewModels;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 
@@ -16,5 +21,67 @@ public partial class BingoView : UserControl
             Button.ClickEvent,
             (_, _) => Dispatcher.UIThread.Post(() => ImportButton.Flyout?.Hide()),
             RoutingStrategies.Bubble);
+
+        DataContextChanged += (_, _) =>
+        {
+            if (DataContext is BingoViewModel viewModel)
+                viewModel.RenderBoardImage = RenderBoardWithTitle;
+        };
+    }
+
+    // The board as shown, with its title above it on the same dark background.
+    private Bitmap? RenderBoardWithTitle(string title)
+    {
+        using Bitmap? board = RenderBoard();
+        if (board is null)
+            return null;
+
+        const double scale = 2;
+        double padding = 24 * scale;
+        double width = board.PixelSize.Width + padding * 2;
+
+        FormattedText text = new(
+            title,
+            CultureInfo.CurrentUICulture,
+            FlowDirection.LeftToRight,
+            new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold),
+            28 * scale,
+            Brushes.White)
+        {
+            MaxTextWidth = board.PixelSize.Width,
+            MaxLineCount = 1,
+            Trimming = TextTrimming.CharacterEllipsis
+        };
+
+        double headerHeight = text.Height + 12 * scale;
+        double height = padding + headerHeight + board.PixelSize.Height + padding;
+
+        RenderTargetBitmap image = new(new PixelSize((int)width, (int)height), new Vector(96, 96));
+        using (DrawingContext context = image.CreateDrawingContext())
+        {
+            context.DrawRectangle(new SolidColorBrush(Color.Parse("#101114")), null, new Rect(0, 0, width, height));
+            context.DrawText(text, new Point(padding, padding));
+            context.DrawImage(
+                board,
+                new Rect(0, 0, board.PixelSize.Width, board.PixelSize.Height),
+                new Rect(padding, padding + headerHeight, board.PixelSize.Width, board.PixelSize.Height));
+        }
+
+        return image;
+    }
+
+    // Draws the board at twice the size on screen, so the image stays sharp when it is shared.
+    private Bitmap? RenderBoard()
+    {
+        Size size = BoardCapture.Bounds.Size;
+        if (size.Width < 1 || size.Height < 1)
+            return null;
+
+        const double scale = 2;
+        RenderTargetBitmap bitmap = new(
+            new PixelSize((int)(size.Width * scale), (int)(size.Height * scale)),
+            new Vector(96 * scale, 96 * scale));
+        bitmap.Render(BoardCapture);
+        return bitmap;
     }
 }

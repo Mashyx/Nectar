@@ -49,7 +49,29 @@
                             Orientation="Horizontal"
                             Spacing="8"
                             VerticalAlignment="Top">
-                    <Button Classes="toolbar-button" Content="Info" />
+                    <Button Classes="toolbar-button" Content="Info">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel Width="340" Spacing="10">
+                                    <TextBlock Classes="section-label" Text="HOW BINGO WORKS" />
+                                    <TextBlock Classes="field-description" TextWrapping="Wrap"
+                                               Text="A board is a grid of categories. Click a tile and choose a game from your library that fits its rule." />
+                                    <TextBlock Classes="field-description" TextWrapping="Wrap"
+                                               Text="A tile is done when the game meets the rule and you have unlocked 100% of its achievements. Nectar checks this for you, so there is nothing to tick off." />
+                                    <TextBlock Classes="field-description" TextWrapping="Wrap"
+                                               Text="A game can only be on one tile of a board. Games without achievements or already at 100% are not offered." />
+                                    <TextBlock Classes="field-description" TextWrapping="Wrap"
+                                               Text="A full row, column or diagonal is a bingo. Tiles in a finished line get a yellow bar." />
+                                    <TextBlock Classes="section-label" Text="KINDS OF RULES" Margin="0,4,0,0" />
+                                    <TextBlock Classes="field-description" TextWrapping="Wrap"
+                                               Text="Rules like a store tag, release year or title letter are checked by Nectar. A custom rule is up to you: Nectar cannot check it. A free space accepts any game, and a random game is rolled for you and can be rolled again." />
+                                    <TextBlock Classes="section-label" Text="BOARDS" Margin="0,4,0,0" />
+                                    <TextBlock Classes="field-description" TextWrapping="Wrap"
+                                               Text="Share a board as a file or a share code, or import one someone sent you. The active board is the one shown on Home; make a board active from its card." />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
 
                     <Button x:Name="ImportButton" Classes="toolbar-button" Content="Import" IsEnabled="{Binding !IsEditing}">
                         <Button.Flyout>
@@ -94,6 +116,18 @@
                 <!-- Divider and the share link, once the board exists -->
                 <StackPanel Spacing="6" IsVisible="{Binding IsPlaying}">
                     <Border Height="1" Background="{StaticResource DividerBrush}" />
+                    <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right">
+                        <Border Classes="active-badge" IsVisible="{Binding IsActiveBoard}" VerticalAlignment="Center">
+                            <TextBlock Text="Active board" />
+                        </Border>
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="breadcrumb-link"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding !IsActiveBoard}"
+                                Command="{Binding MakeCurrentBoardActiveCommand}">
+                            <TextBlock Text="Make active board" />
+                        </Button>
+                    </StackPanel>
                     <Button Theme="{StaticResource PlainButtonTheme}"
                             Classes="breadcrumb-link"
                             HorizontalAlignment="Right"
@@ -106,6 +140,7 @@
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
                                 <MenuItem Header="Save as file..." Command="{Binding ExportToFileCommand}" />
                                 <MenuItem Header="Copy share code" Command="{Binding CopyShareCodeCommand}" />
+                                <MenuItem Header="Save as image..." Command="{Binding ExportImageCommand}" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>
@@ -128,10 +163,12 @@
             </StackPanel>
 
             <!-- Board -->
-            <ItemsControl Grid.Row="2"
-                          Margin="-4,12,-4,0"
-                          ItemsSource="{Binding Cells}"
-                          IsVisible="{Binding HasBoard}">
+            <Border x:Name="BoardCapture"
+                    Grid.Row="2"
+                    Margin="-4,12,-4,0"
+                    Background="{DynamicResource ApplicationBackgroundBrush}"
+                    IsVisible="{Binding HasBoard}">
+            <ItemsControl ItemsSource="{Binding Cells}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="{Binding Size}" Columns="{Binding Size}" />
@@ -174,6 +211,7 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            </Border>
             <!-- Overview: every saved board as a card that opens it -->
             <ScrollViewer Grid.Row="2"
                           Margin="0,16,0,0"
@@ -210,6 +248,22 @@
                                                        IsVisible="{Binding HasBingos}" />
                                         </StackPanel>
                                     </StackPanel>
+                                </Button>
+
+                                <!-- The board Home shows: a filled star on the active card, an empty one to make a card active -->
+                                <Border Classes="active-star active"
+                                        ToolTip.Tip="Active board, shown on Home"
+                                        IsVisible="{Binding IsActive}">
+                                    <PathIcon Data="{x:Static models:AppIcons.Star}" />
+                                </Border>
+                                <Button Theme="{StaticResource PlainButtonTheme}"
+                                        Classes="active-star"
+                                        ToolTip.Tip="Make active board"
+                                        AutomationProperties.Name="Make active board"
+                                        IsVisible="{Binding CanMakeActive}"
+                                        Command="{Binding MakeActiveCommand}"
+                                        CommandParameter="{Binding}">
+                                    <PathIcon Data="{x:Static models:AppIcons.Star}" />
                                 </Button>
 
                                 <!-- Sits on the card, not in it, so clicking it does not open the board -->

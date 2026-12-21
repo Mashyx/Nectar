@@ -91,8 +91,9 @@ public partial class HomeViewModel : ViewModelBase<HomeView>
     {
         try
         {
-            BingoSave? lastOpened = (await _boardService.LoadSavesAsync())
-                .MaxBy(save => save.LastOpenedAt ?? save.ImportedAt);
+            IReadOnlyList<BingoSave> saves = await _boardService.LoadSavesAsync();
+            Guid? activeId = await _boardService.GetActiveBoardIdAsync();
+            BingoSave? lastOpened = saves.FirstOrDefault(save => save.Template.Id == activeId);
 
             if (lastOpened is null)
                 return;

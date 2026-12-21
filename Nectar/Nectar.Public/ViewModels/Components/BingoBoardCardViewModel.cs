@@ -16,12 +16,22 @@ public sealed partial class BingoBoardCardViewModel : ObservableObject
     [ObservableProperty]
     private bool _isConfirmingDelete;
 
+    // The board shown on Home.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanMakeActive))]
+    private bool _isActive;
+
     /// <param name="deleteCommand">Deletes the board; leave it out where boards cannot be deleted.</param>
-    public BingoBoardCardViewModel(BingoSave save, ICommand openCommand, ICommand? deleteCommand = null)
+    public BingoBoardCardViewModel(
+        BingoSave save,
+        ICommand openCommand,
+        ICommand? deleteCommand = null,
+        ICommand? makeActiveCommand = null)
     {
         Save = save;
         OpenCommand = openCommand;
         DeleteCommand = deleteCommand;
+        MakeActiveCommand = makeActiveCommand;
 
         Tiles = save.Template.Cells
             .Select(templateCell => save.FindCell(templateCell.Id))
@@ -40,6 +50,8 @@ public sealed partial class BingoBoardCardViewModel : ObservableObject
     public BingoSave Save { get; }
     public ICommand OpenCommand { get; }
     public ICommand? DeleteCommand { get; }
+    public ICommand? MakeActiveCommand { get; }
+    public bool CanMakeActive => MakeActiveCommand is not null && !IsActive;
     public IReadOnlyList<BingoTileViewModel> Tiles { get; }
 
     public string Title => Save.Template.Title;
