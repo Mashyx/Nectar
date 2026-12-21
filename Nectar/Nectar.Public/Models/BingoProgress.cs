@@ -28,6 +28,31 @@ public static class BingoProgress
         return lines;
     }
 
+    /// <summary>The finished rows, columns and diagonals, so the board can highlight them.</summary>
+    public static List<BingoLine> FindCompletedLines(int size, IReadOnlyList<bool> done)
+    {
+        List<BingoLine> lines = [];
+        if (size == 0 || done.Count != size * size)
+            return lines;
+
+        bool IsDone(int row, int column) => done[row * size + column];
+
+        for (int index = 0; index < size; index++)
+        {
+            if (Enumerable.Range(0, size).All(column => IsDone(index, column)))
+                lines.Add(new BingoLine(BingoLineKind.Row, index));
+            if (Enumerable.Range(0, size).All(row => IsDone(row, index)))
+                lines.Add(new BingoLine(BingoLineKind.Column, index));
+        }
+
+        if (Enumerable.Range(0, size).All(index => IsDone(index, index)))
+            lines.Add(new BingoLine(BingoLineKind.Diagonal, 0));
+        if (Enumerable.Range(0, size).All(index => IsDone(index, size - 1 - index)))
+            lines.Add(new BingoLine(BingoLineKind.AntiDiagonal, 0));
+
+        return lines;
+    }
+
     /// <summary>The indexes of the cells that sit in a finished row, column or diagonal.</summary>
     public static HashSet<int> CellsInCompletedLines(int size, IReadOnlyList<bool> done)
     {

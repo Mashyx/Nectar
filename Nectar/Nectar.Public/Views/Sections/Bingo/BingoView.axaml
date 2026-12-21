@@ -168,6 +168,7 @@
                     Margin="-4,12,-4,0"
                     Background="{DynamicResource ApplicationBackgroundBrush}"
                     IsVisible="{Binding HasBoard}">
+            <Panel>
             <ItemsControl ItemsSource="{Binding Cells}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
@@ -203,7 +204,7 @@
                                     <PathIcon Classes="bingo-cell-check" Data="{x:Static models:AppIcons.Check}" />
                                 </Border>
 
-                                <Border Classes="bingo-cell-label" Classes.in-line="{Binding IsInCompletedLine}" VerticalAlignment="Bottom">
+                                <Border Classes="bingo-cell-label" VerticalAlignment="Bottom">
                                     <TextBlock Classes="bingo-cell-category" Text="{Binding Category}" />
                                 </Border>
                             </Panel>
@@ -211,6 +212,9 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+            <!-- A yellow highlight around every finished row and column, a line over every finished diagonal -->
+            <components:BingoLineOverlay Size="{Binding Size}" Lines="{Binding CompletedLines}" />
+            </Panel>
             </Border>
             <!-- Overview: every saved board as a card that opens it -->
             <ScrollViewer Grid.Row="2"

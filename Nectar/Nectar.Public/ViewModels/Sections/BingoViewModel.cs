@@ -66,6 +66,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     private string? _statusMessage;
 
     [ObservableProperty] private bool _isActiveBoard;
+    [ObservableProperty] private IReadOnlyList<BingoLine> _completedLines = [];
     [ObservableProperty] private string _boardSubtitle = string.Empty;
     [ObservableProperty] private string _boardDetails = string.Empty;
     [ObservableProperty] private string _totalHoursText = "0h";
@@ -695,6 +696,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         List<bool> done = Cells.Select(cell => cell.IsCompleted).ToList();
         string bingos = BingoProgress.DescribeLines(BingoProgress.CountCompletedLines(Size, done));
 
+        CompletedLines = BingoProgress.FindCompletedLines(Size, done);
         HashSet<int> inLine = BingoProgress.CellsInCompletedLines(Size, done);
         for (int index = 0; index < Cells.Count; index++)
             Cells[index].IsInCompletedLine = inLine.Contains(index);
