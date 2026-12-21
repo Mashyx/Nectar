@@ -1,0 +1,179 @@
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Nectar.Public.Models;
+using Nectar.Services.Bingo.Boards;
+using Nectar.Services.Bingo.Rules;
+
+namespace Nectar.Public.ViewModels;
+
+/// <summary>
+/// One cell of a bingo board. While a board is being made, the category and rule can be edited; once the board
+/// exists, they are fixed and only the game on the cell and its progress change.
+/// </summary>
+public partial class BingoCellViewModel : ObservableObject
+{
+    // Set for cells of an existing board: their rule comes from the template and cannot be edited.
+    private readonly bool _isLocked;
+    private readonly IBingoRule? _lockedRule;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCategoryDescription))]
+    private string _categoryDescription = string.Empty;
+
+    [ObservableProperty]
+    private string _category = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTagRule), nameof(IsYearRule), nameof(Rule), nameof(RuleSummary), nameof(HasRule))]
+    private BingoRuleOption _selectedRuleOption = BingoRuleOption.Get(BingoRuleKind.Manual);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Rule), nameof(RuleSummary))]
+    private string _tagsText = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Rule), nameof(RuleSummary))]
+    private decimal? _fromYear = DateTime.Now.Year;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Rule), nameof(RuleSummary))]
+    private decimal? _toYear = DateTime.Now.Year;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGame))]
+    private uint? _appId;
+
+    [ObservableProperty]
+    private string? _gameName;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImage))]
+    private Bitmap? _image;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCompleted), nameof(IsNotCompleted), nameof(StatusText), nameof(HasStatus))]
+    private BingoCellStatus _status;
+
+    private int _unlockedAchievements;
+    private int _totalAchievements;
+
+    private BingoCellViewModel(int number, string cellId, bool isLocked, IBingoRule? lockedRule)
+    {
+        Number = number;
+        CellId = cellId;
+        _isLocked = isLocked;
+        _lockedRule = lockedRule;
+    }
+
+    /// <summary>A new cell of a board that is being made.</summary>
+    public static BingoCellViewModel ForEditing(int number) =>
+        new(number, $"c{number:00}", isLocked: false, lockedRule: null)
+        {
+            Category = $"Category {number}"
+        };
+
+    /// <summary>A cell of an existing board, with the player's game on it when there is one.</summary>
+    public static BingoCellViewModel ForPlaying(int number, BingoTemplateCell templateCell, BingoSaveCell? saveCell)
+    {
+        BingoCellViewModel cell = new(number, templateCell.Id, isLocked: true, templateCell.Rule)
+        {
+            Category = templateCell.Title,
+            CategoryDescription = templateCell.Description ?? string.Empty
+        };
+        cell.ShowProgress(saveCell);
+        return cell;
+    }
+
+    public int Number { get; }
+    public string CellId { get; }
+
+    /// <summary>The cell's rule: the template's for an existing board, otherwise the one being picked.</summary>
+    public IBingoRule? Rule => _isLocked ? _lockedRule : BuildRule();
+
+    public bool HasRule => Rule is not null;
+    public string RuleSummary => BingoRuleText.Describe(Rule);
+    public bool HasCategoryDescription => !string.IsNullOrWhiteSpace(CategoryDescription);
+
+    public bool IsTagRule => SelectedRuleOption.Kind == BingoRuleKind.Tags;
+    public bool IsYearRule => SelectedRuleOption.Kind == BingoRuleKind.ReleaseYear;
+
+    public bool HasGame => AppId is not null;
+    public bool HasImage => Image is not null;
+
+    public bool IsCompleted => Status == BingoCellStatus.Completed;
+    public bool IsNotCompleted => Status == BingoCellStatus.NotCompleted;
+    public bool HasStatus => Status != BingoCellStatus.Empty;
+
+    public string StatusText => Status switch
+    {
+        BingoCellStatus.Checking => "Checking...",
+        BingoCellStatus.Completed => "100% complete",
+        BingoCellStatus.InProgress when _totalAchievements == 0 => "This game has no achievements",
+        BingoCellStatus.InProgress => $"{_unlockedAchievements} / {_totalAchievements} achievements",
+        BingoCellStatus.NotCompleted => "Does not meet the rule",
+        BingoCellStatus.Failed => "Could not check with Steam",
+        _ => string.Empty
+    };
+
+    /// <summary>The cell as it is written in a template.</summary>
+    public BingoTemplateCell ToTemplateCell() => new()
+    {
+        Id = CellId,
+        Title = Category.Trim(),
+        Description = string.IsNullOrWhiteSpace(CategoryDescription) ? null : CategoryDescription.Trim(),
+        Rule = Rule
+    };
+
+    /// <summary>
+    /// Shows the game and progress the save holds for this cell. Nectar decides when a cell is done: its game
+    /// has to meet the rule and have every achievement unlocked.
+    /// </summary>
+    public void ShowProgress(BingoSaveCell? saveCell, bool isChecking = false)
+    {
+        if (saveCell?.Game.AppId != AppId)
+            Image = null;
+
+        AppId = saveCell?.Game.AppId;
+        GameName = saveCell?.Game.Title;
+        _unlockedAchievements = saveCell?.UnlockedAchievements ?? 0;
+        _totalAchievements = saveCell?.TotalAchievements ?? 0;
+
+        Status = saveCell switch
+        {
+            null => BingoCellStatus.Empty,
+            _ when isChecking => BingoCellStatus.Checking,
+            { Result: BingoRuleResult.Failed } => BingoCellStatus.Failed,
+            { Result: BingoRuleResult.NotCompleted } => BingoCellStatus.NotCompleted,
+            { IsCompleted: true } => BingoCellStatus.Completed,
+            { MeetsRule: true, TotalAchievements: not null } => BingoCellStatus.InProgress,
+            _ => BingoCellStatus.Checking
+        };
+
+        // The counts can change while the status stays the same.
+        OnPropertyChanged(nameof(StatusText));
+    }
+
+    private IBingoRule? BuildRule()
+    {
+        int currentYear = DateTime.Now.Year;
+        int fromYear = (int)(FromYear ?? currentYear);
+        int toYear = (int)(ToYear ?? fromYear);
+
+        return SelectedRuleOption.Kind switch
+        {
+            BingoRuleKind.Tags => new TagRule(ParseTags()),
+            BingoRuleKind.ReleaseYear => new ReleaseYearRule(fromYear, toYear),
+            BingoRuleKind.TitleStartsWithPlayerName => new TitleStartsWithRule(),
+            BingoRuleKind.NewDeveloperOrPublisher => new NewDeveloperOrPublisherRule(),
+            BingoRuleKind.StartedButUnfinished => new StartedButUnfinishedRule(),
+            BingoRuleKind.Always => new AlwaysRule(),
+            _ => null
+        };
+    }
+
+    private string[] ParseTags() =>
+        TagsText
+            .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+}

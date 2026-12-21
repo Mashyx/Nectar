@@ -3,104 +3,276 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
-             xmlns:views="clr-namespace:Nectar.Public.Views"
-             mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="350"
+             xmlns:components="clr-namespace:Nectar.Public.Views.Components"
+             xmlns:componentViewModels="clr-namespace:Nectar.Public.ViewModels.Components"
+             xmlns:models="clr-namespace:Nectar.Public.Models"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="780"
              x:Class="Nectar.Public.Views.BingoView"
              x:DataType="viewModels:BingoViewModel">
 
-    <Grid RowDefinitions="Auto,*,Auto" Margin="16">
-        <!-- Top Header -->
-        <Grid ColumnDefinitions="*,Auto" Grid.Row="0" Margin="0,0,0,12">
-            <Panel Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center">
-                <TextBox Text="{Binding Title}"
-                         PlaceholderText="Board title..."
-                         FontSize="18"
-                         FontWeight="SemiBold"
-                         IsVisible="{Binding IsEditing}" />
+    <Panel>
+        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="32,8,32,24">
 
-                <TextBlock Text="{Binding Title}"
-                           FontSize="20"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           IsVisible="{Binding !IsEditing}" />
-            </Panel>
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <Panel VerticalAlignment="Center">
+                    <TextBox Classes="settings-input"
+                             Text="{Binding Title}"
+                             PlaceholderText="Board title..."
+                             FontSize="18"
+                             FontWeight="SemiBold"
+                             IsVisible="{Binding IsEditing}" />
 
-            <StackPanel Orientation="Horizontal"
+                    <StackPanel Spacing="6" IsVisible="{Binding !IsEditing}">
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="breadcrumb-link"
+                                IsVisible="{Binding IsPlaying}"
+                                Command="{Binding BackToBoardsCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <PathIcon Data="{x:Static models:AppIcons.ArrowLeft}" />
+                                <TextBlock Text="All boards" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Classes="page-title"
+                                   Text="{Binding Title}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Classes="page-subtitle"
+                                   IsVisible="{Binding IsPlaying}">
+                            <Run Text="{Binding ProgressText}" />
+                            <Run Text="  ·  " />
+                            <Run Text="{Binding BoardDetails}" />
+                        </TextBlock>
+                        <TextBlock Classes="page-subtitle"
+                                   Text="Your bingo boards. Make one with your own categories, or import one someone shared."
+                                   IsVisible="{Binding IsOverview}" />
+                    </StackPanel>
+                </Panel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Top">
+                    <Button Classes="toolbar-button" Content="Info" />
+
+                    <Button x:Name="ImportButton" Classes="toolbar-button" Content="Import" IsEnabled="{Binding !IsEditing}">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedRight">
+                                <StackPanel x:Name="ImportFlyoutContent" Width="300" Spacing="10">
+                                    <TextBlock Classes="section-label" Text="IMPORT A BOARD" />
+                                    <Button Classes="toolbar-button"
+                                            HorizontalAlignment="Stretch"
+                                            Content="Import from file..."
+                                            Command="{Binding ImportFromFileCommand}" />
+                                    <TextBox Classes="settings-input"
+                                             Text="{Binding ShareCode}"
+                                             PlaceholderText="Paste a share code (NECTAR-BINGO:...)" />
+                                    <Button Classes="primary-button"
+                                            Content="Import share code"
+                                            Command="{Binding ImportFromShareCodeCommand}" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <Button Classes="toolbar-button" Content="Export" IsVisible="{Binding CanExport}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Save as file..." Command="{Binding ExportToFileCommand}" />
+                                <MenuItem Header="Copy share code" Command="{Binding CopyShareCodeCommand}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <Button Classes="primary-button" Content="+ New board" IsEnabled="{Binding !IsEditing}">
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="3x3" Command="{Binding CreateBingoCommand}">
+                                    <MenuItem.CommandParameter><x:Int32>3</x:Int32></MenuItem.CommandParameter>
+                                </MenuItem>
+                                <MenuItem Header="4x4" Command="{Binding CreateBingoCommand}">
+                                    <MenuItem.CommandParameter><x:Int32>4</x:Int32></MenuItem.CommandParameter>
+                                </MenuItem>
+                                <MenuItem Header="5x5" Command="{Binding CreateBingoCommand}">
+                                    <MenuItem.CommandParameter><x:Int32>5</x:Int32></MenuItem.CommandParameter>
+                                </MenuItem>
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Messages and, while making a board, its dates -->
+            <StackPanel Grid.Row="1" Spacing="12" Margin="0,16,0,0">
+                <Border Classes="settings-note" IsVisible="{Binding HasStatusMessage}">
+                    <TextBlock Classes="field-description" Text="{Binding StatusMessage}" />
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsEditing}">
+                    <TextBlock Classes="field-label" Text="Starts" />
+                    <CalendarDatePicker SelectedDate="{Binding StartsAt}" PlaceholderText="When imported" />
+                    <TextBlock Classes="field-label" Text="Ends" Margin="12,0,0,0" />
+                    <CalendarDatePicker SelectedDate="{Binding EndsAt}" PlaceholderText="No end" />
+                    <TextBlock Classes="field-description"
+                               VerticalAlignment="Center"
+                               MaxWidth="360"
+                               Text="Click a cell to set its category and the rule Nectar checks it with." />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Board -->
+            <ItemsControl Grid.Row="2"
+                          Margin="-4,12,-4,0"
+                          ItemsSource="{Binding Cells}"
+                          IsVisible="{Binding HasBoard}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Rows="{Binding Size}" Columns="{Binding Size}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="viewModels:BingoCellViewModel">
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="bingo-cell"
+                                Classes.completed="{Binding IsCompleted}"
+                                Classes.not-completed="{Binding IsNotCompleted}"
+                                AutomationProperties.Name="{Binding Category}"
+                                Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).OpenCellCommand}"
+                                CommandParameter="{Binding}">
+                            <Panel>
+                                <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                                <Border Classes="bingo-cell-overlay" IsVisible="{Binding HasImage}" />
+
+                                <Grid RowDefinitions="Auto,*,Auto" Margin="10,8">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Classes="bingo-cell-number" Text="{Binding Number, StringFormat='#{0}'}" />
+                                        <PathIcon Grid.Column="1"
+                                                  Classes="bingo-cell-check"
+                                                  Data="{x:Static models:AppIcons.Check}"
+                                                  IsVisible="{Binding IsCompleted}" />
+                                    </Grid>
+
+                                    <TextBlock Grid.Row="1"
+                                               Classes="bingo-cell-category"
+                                               Text="{Binding Category}" />
+
+                                    <TextBlock Grid.Row="2"
+                                               Classes="bingo-cell-caption"
+                                               Text="{Binding GameName}"
+                                               IsVisible="{Binding HasGame}" />
+                                    <TextBlock Grid.Row="2"
+                                               Classes="bingo-cell-caption"
+                                               Text="{Binding RuleSummary}"
+                                               IsVisible="{Binding !HasGame}" />
+                                </Grid>
+                            </Panel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Overview: every saved board as a card that opens it -->
+            <ScrollViewer Grid.Row="2"
+                          Margin="0,16,0,0"
+                          HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding IsOverview}">
+                <ItemsControl ItemsSource="{Binding Boards}" Margin="-8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel ItemWidth="250" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="componentViewModels:BingoBoardCardViewModel">
+                            <Panel Margin="8">
+                                <Button Theme="{StaticResource PlainButtonTheme}"
+                                        Classes="game-card"
+                                        Padding="16"
+                                        AutomationProperties.Name="{Binding Title}"
+                                        Command="{Binding OpenCommand}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel Spacing="12">
+                                        <components:BingoBoardPreview Height="160" />
+                                        <StackPanel Spacing="2" Margin="0,0,36,0">
+                                            <TextBlock Classes="field-label"
+                                                       Text="{Binding Title}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Classes="caption">
+                                                <Run Text="{Binding CompletedText}" />
+                                                <Run Text=" tiles complete" />
+                                            </TextBlock>
+                                            <TextBlock Classes="caption"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       Text="{Binding BingoText}"
+                                                       IsVisible="{Binding HasBingos}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Sits on the card, not in it, so clicking it does not open the board -->
+                                <Button Theme="{StaticResource PlainButtonTheme}"
+                                        Classes="board-delete-button"
+                                        ToolTip.Tip="Delete board"
+                                        AutomationProperties.Name="Delete board"
+                                        IsVisible="{Binding CanDelete}"
+                                        Command="{Binding AskDeleteCommand}">
+                                    <PathIcon Data="{x:Static models:AppIcons.Trash}" />
+                                </Button>
+
+                                <Border Classes="board-delete-confirm" IsVisible="{Binding IsConfirmingDelete}">
+                                    <StackPanel Spacing="12" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <TextBlock Classes="field-label"
+                                                   TextAlignment="Center"
+                                                   TextWrapping="Wrap"
+                                                   Text="Delete this board?" />
+                                        <TextBlock Classes="field-description"
+                                                   TextAlignment="Center"
+                                                   TextWrapping="Wrap"
+                                                   MaxWidth="190"
+                                                   Text="Your games and progress on it are removed. This cannot be undone." />
+                                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                                            <Button Classes="toolbar-button"
+                                                    Content="Cancel"
+                                                    Command="{Binding CancelDeleteCommand}" />
+                                            <Button Classes="danger-button"
+                                                    Content="Delete"
+                                                    Command="{Binding DeleteCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Panel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- No boards yet -->
+            <StackPanel Grid.Row="2"
+                        Spacing="12"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding HasNoBoards}">
+                <TextBlock Classes="section-title" HorizontalAlignment="Center" Text="No boards yet" />
+                <TextBlock Classes="field-description"
+                           TextAlignment="Center"
+                           MaxWidth="380"
+                           Text="Start a new board with + New board, or use Import to add one from a file or share code." />
+            </StackPanel>
+
+            <!-- Making a board -->
+            <StackPanel Grid.Row="3"
+                        Orientation="Horizontal"
                         Spacing="8"
-                        Grid.Column="1"
-                        VerticalAlignment="Center">
-                <Button Content="Info" />
-                <Button Content="My boards" />
-                <Button Content="+ New board">
-                    <Button.Flyout>
-                        <MenuFlyout>
-                            <MenuItem Header="3x3" Command="{Binding CreateBingoCommand}">
-                                <MenuItem.CommandParameter><x:Int32>3</x:Int32></MenuItem.CommandParameter>
-                            </MenuItem>
-                            <MenuItem Header="4x4" Command="{Binding CreateBingoCommand}">
-                                <MenuItem.CommandParameter><x:Int32>4</x:Int32></MenuItem.CommandParameter>
-                            </MenuItem>
-                            <MenuItem Header="5x5" Command="{Binding CreateBingoCommand}">
-                                <MenuItem.CommandParameter><x:Int32>5</x:Int32></MenuItem.CommandParameter>
-                            </MenuItem>
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
+                        HorizontalAlignment="Right"
+                        Margin="0,16,0,0"
+                        IsVisible="{Binding IsEditing}">
+                <Button Classes="toolbar-button" Content="Cancel" Command="{Binding CancelEditingCommand}" />
+                <Button Classes="primary-button" Content="Finalize board" Command="{Binding FinalizeBoardCommand}" />
             </StackPanel>
         </Grid>
 
-        <!-- Bingo Grid -->
-        <ItemsControl ItemsSource="{Binding Cells}" Grid.Row="1">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <UniformGrid Rows="{Binding Size}" Columns="{Binding Size}" />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-
-            <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="viewModels:BingoCellViewModel">
-                    <Button Margin="4"
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch"
-                            Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).OpenCellCommand}"
-                            CommandParameter="{Binding}">
-                        <Grid RowDefinitions="Auto,*">
-                            <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="6">
-                                <TextBlock Text="{Binding Number, StringFormat='#{0}'}"
-                                           FontWeight="Bold"
-                                           Opacity="0.7" />
-                            </StackPanel>
-
-                            <TextBlock Grid.Row="1"
-                                       Text="{Binding Category}"
-                                       TextWrapping="Wrap"
-                                       TextAlignment="Center"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Grid>
-                    </Button>
-                </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
-
-        <!-- Finalize Button -->
-        <Button Content="Finalize Board"
-                Command="{Binding FinalizeBoardCommand}"
-                IsVisible="{Binding IsEditing}"
-                Grid.Row="2"
-                HorizontalAlignment="Right"
-                Margin="0,12,0,0" />
-
-        <!-- Pop-out Tile Details -->
-        <views:BingoCellModal Grid.Row="0"
-                              Grid.RowSpan="3"
-                              Margin="-16"
-                              DataContext="{Binding SelectedCell}"
-                              IsEditing="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).IsEditing}"
-                              CloseCommand="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).CloseCellCommand}"
-                              IsVisible="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).SelectedCell, Converter={x:Static ObjectConverters.IsNotNull}}" />
-    </Grid>
+        <!-- Cell details -->
+        <components:BingoCellModal IsVisible="{Binding HasSelectedCell}" />
+    </Panel>
 </UserControl>

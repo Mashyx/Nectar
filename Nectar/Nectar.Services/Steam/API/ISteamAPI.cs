@@ -20,6 +20,17 @@ public interface ISteamApi
     public Task<int> GetTotalAchievementsForGame(uint appId, bool forceRefresh = false);
     public Task<List<string>> GetGenresForGame(uint appId, bool forceRefresh = false);
 
+    /// <summary>Returns the store tags, release date, developers and publishers of a game.</summary>
+    public Task<StoreItem> GetStoreItem(uint appId);
+
+    /// <summary>
+    /// Returns the store data of many games, fetching what is not cached in batches. Ask for all games at once
+    /// before checking them one by one: the checks then find everything in memory.
+    /// </summary>
+    public Task<IReadOnlyDictionary<uint, StoreItem>> GetStoreItems(
+        IReadOnlyCollection<uint> appIds,
+        CancellationToken cancellationToken = default);
+
     /// <summary>
     /// Reads the cached achievement counts and genres of many games in a few queries, expired values included,
     /// without asking Steam. Games with nothing cached are left out.

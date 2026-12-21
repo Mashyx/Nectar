@@ -1,0 +1,32 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels.Components"
+    xmlns:models="clr-namespace:Nectar.Public.Models"
+    x:Class="Nectar.Public.Views.Components.BingoBoardPreview"
+    x:DataType="viewModels:BingoBoardCardViewModel">
+
+    <!-- A small, square copy of a board: done cells in the accent colour, chosen games as artwork. -->
+    <ItemsControl ItemsSource="{Binding Tiles}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <UniformGrid Columns="{Binding Size}" Rows="{Binding Size}" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="viewModels:BingoTileViewModel">
+                <Border Classes="bingo-tile" Classes.completed="{Binding IsCompleted}">
+                    <Panel>
+                        <Image Source="{Binding Image}"
+                               Stretch="UniformToFill"
+                               IsVisible="{Binding HasImage}" />
+                        <PathIcon Data="{x:Static models:AppIcons.Check}"
+                                  IsVisible="{Binding IsCompleted}" />
+                        <PathIcon Data="{x:Static models:AppIcons.Plus}"
+                                  IsVisible="{Binding IsEmpty}" />
+                    </Panel>
+                </Border>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

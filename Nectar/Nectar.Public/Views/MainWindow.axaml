@@ -8,7 +8,7 @@
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="800"
         x:Class="Nectar.Public.Views.MainWindow"
         x:DataType="viewModels:MainViewModel"
-        Icon="/Assets/avalonia-logo.ico"
+        Icon="/Assets/nectar.ico"
         Title="Nectar"
         Width="1280" Height="820"
         MinWidth="960" MinHeight="600"
@@ -40,9 +40,7 @@
                 <StackPanel Spacing="32">
                     <StackPanel Spacing="12" Margin="6,0,0,0">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Border Classes="logo-mark">
-                                <TextBlock Text="N" />
-                            </Border>
+                            <Image Classes="logo-mark" Source="/Assets/nectar-logo.png" />
                             <TextBlock Classes="logo-text" Text="Nectar" />
                         </StackPanel>
                         <TextBlock Classes="logo-subtitle" Text="STEAM ACHIEVEMENT HUNTER" />

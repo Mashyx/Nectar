@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using System;
-using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Nectar.Domain;
@@ -8,6 +7,7 @@ using Nectar.Integrations.Steam;
 using Nectar.Public;
 using Nectar.Public.ViewModels;
 using Nectar.Public.Views;
+using Nectar.Services.Bingo;
 
 namespace Nectar.Application;
 
@@ -15,8 +15,10 @@ public sealed class Program
 {
     private static IServiceProvider? _services;
 
+    // Main must stay synchronous: an async Main loses [STAThread] and continues after its first await on a
+    // thread-pool thread, and Avalonia then runs without COM, which the clipboard and file dialogs need on Windows.
     [STAThread]
-    public static async Task Main(string[] args)
+    public static void Main(string[] args)
     {
         IConfigurationRoot configuration = new ConfigurationBuilder()
             .SetBasePath(AppContext.BaseDirectory)
@@ -26,11 +28,13 @@ public sealed class Program
         ServiceCollection services = new();
         services.AddRepositories();
         services.AddSteamIntegration(configuration.GetSection("SteamSettings").Bind);
+        services.AddBingoRules();
         services.AddViewModels();
 
         _services = services.BuildServiceProvider();
 
-        await _services.InitializeCacheAsync();
+        // Nothing runs on a UI thread yet, so waiting here cannot deadlock.
+        _services.InitializeCacheAsync().GetAwaiter().GetResult();
         
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }

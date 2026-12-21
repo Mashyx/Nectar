@@ -1,69 +1,694 @@
 ﻿using System.Collections.ObjectModel;
-using Avalonia.Interactivity;
+using System.ComponentModel;
+using System.Globalization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nectar.Domain.Models;
+using Nectar.Public.Models;
+using Nectar.Public.Services;
+using Nectar.Public.ViewModels.Components;
 using Nectar.Public.Views;
+using Nectar.Services.Bingo.Boards;
+using Nectar.Services.Bingo.Rules;
+using Nectar.Services.Misc;
+using Nectar.Services.Steam.API;
 
 namespace Nectar.Public.ViewModels;
 
-public partial class BingoCellViewModel : ObservableObject
-{
-    [ObservableProperty] private int _number;
-    [ObservableProperty] private Bitmap? _image;
-    [ObservableProperty] private string _category = string.Empty;
-    [ObservableProperty] private string _gameName = string.Empty;
-    [ObservableProperty] private string _categoryDescription = string.Empty;
-}
-
+/// <summary>
+/// The bingo page. It either shows a board being made (categories and rules can be edited) or a board the player
+/// is playing (only the games on the cells change). Boards are made into templates, which can be exported and
+/// imported; the progress on each board is saved as soon as it changes.
+/// </summary>
 public partial class BingoViewModel : ViewModelBase<BingoView>
 {
+    private readonly BingoBoardService _boardService;
+    private readonly ISteamApi _steamApi;
+    private readonly SteamIconCacheService _iconCacheService;
+    private readonly FileDialogService _fileDialogService;
+    private readonly BingoRuleEngine _ruleEngine;
+
+    // The games a cell can hold: those with achievements left to unlock. Loaded once, when a board is opened.
+    private Task<IReadOnlyList<Game>>? _unfinishedGamesLoad;
+    private IReadOnlyList<Game> _unfinishedGames = [];
+    private bool _hasLoadedUnfinishedGames;
+    private string? _unfinishedGamesError;
+    private BingoSave? _currentSave;
+
+    // Per cell of the open board, the games that meet its rule. Cleared when another board opens.
+    private readonly Dictionary<string, IReadOnlyList<Game>> _matchingGames = new();
+    private CancellationTokenSource? _matchingCancellation;
+
     [ObservableProperty] private string _title = "Bingo";
     [ObservableProperty] private int _size;
-    [ObservableProperty] private bool _isEditing;
-    [ObservableProperty] private BingoCellViewModel? _selectedCell;
 
-    public ObservableCollection<BingoCellViewModel> Cells { get; } = new();
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying))]
+    private bool _isEditing;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying))]
+    private bool _hasSave;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedCell))]
+    private BingoCellViewModel? _selectedCell;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
+    private string? _statusMessage;
+
+    [ObservableProperty] private string _progressText = string.Empty;
+    [ObservableProperty] private string _boardDetails = string.Empty;
+    [ObservableProperty] private DateTime? _startsAt;
+    [ObservableProperty] private DateTime? _endsAt;
+    [ObservableProperty] private string _gameSearchText = string.Empty;
+    [ObservableProperty] private string _shareCode = string.Empty;
+
+    // The game picker of the open cell: which games meet its rule, or why none are shown.
+    [ObservableProperty] private bool _isFindingGames;
+    [ObservableProperty] private bool _showAllGames;
+    [ObservableProperty] private bool _canShowAllGames;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGamePickerMessage))]
+    private string? _gamePickerMessage;
+
+    private string? GamePickerError { get; set; }
+
+    public BingoViewModel(
+        BingoBoardService boardService,
+        BingoRuleEngine ruleEngine,
+        ISteamApi steamApi,
+        SteamIconCacheService iconCacheService,
+        FileDialogService fileDialogService,
+        BingoPageRequest pageRequest)
+    {
+        _boardService = boardService;
+        _ruleEngine = ruleEngine;
+        _steamApi = steamApi;
+        _iconCacheService = iconCacheService;
+        _fileDialogService = fileDialogService;
+
+        _ = InitializeAsync(pageRequest.Take());
+    }
+
+    public bool HasGamePickerMessage => !string.IsNullOrEmpty(GamePickerMessage);
+
+    public ObservableCollection<BingoCellViewModel> Cells { get; } = [];
+    // The games the open cell offers; replaced as a whole, as it can hold the whole library.
+    [ObservableProperty] private IReadOnlyList<Game> _gameSearchResults = [];
+    public IReadOnlyList<BingoRuleOption> RuleOptions => BingoRuleOption.All;
+
+    // Without an open board the page shows every saved board as a card.
+    public ObservableCollection<BingoBoardCardViewModel> Boards { get; } = [];
+
+    public bool HasBoard => IsEditing || HasSave;
+    public bool IsOverview => !HasBoard;
+    public bool HasBoards => Boards.Count > 0;
+    public bool HasNoBoards => IsOverview && !HasBoards;
+    public bool IsPlaying => HasSave && !IsEditing;
+    public bool CanExport => IsPlaying;
+    public bool HasSelectedCell => SelectedCell is not null;
+    public bool HasStatusMessage => !string.IsNullOrEmpty(StatusMessage);
+
+    partial void OnSelectedCellChanged(BingoCellViewModel? value)
+    {
+        GameSearchText = string.Empty;
+        ShowAllGames = false;
+        GamePickerError = null;
+        UpdateGameSearchResults();
+
+        if (value is not null && IsPlaying && NeedsMatching(value))
+            _ = FindMatchingGamesAsync(value);
+    }
+
+    partial void OnGameSearchTextChanged(string value) => UpdateGameSearchResults();
+    partial void OnShowAllGamesChanged(bool value) => UpdateGameSearchResults();
+    partial void OnIsFindingGamesChanged(bool value) => UpdateGamePickerMessage(GetPickableGames().Count);
+
+    // Opens what another page asked for (a board from Home, or a new board); otherwise the overview of all boards.
+    private async Task InitializeAsync((Guid? BoardId, int? NewBoardSize) request)
+    {
+        if (request.NewBoardSize is { } newBoardSize)
+        {
+            CreateBingo(newBoardSize);
+            return;
+        }
+
+        try
+        {
+            if (request.BoardId is { } boardId && await _boardService.LoadSaveAsync(boardId) is { } board)
+                await OpenSaveAsync(board);
+            else
+                await LoadBoardsAsync();
+        }
+        catch (InvalidOperationException exception)
+        {
+            // No Steam account is connected yet.
+            StatusMessage = exception.Message;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+            StatusMessage = "Your bingo boards could not be loaded.";
+        }
+    }
+
+    // ---- The overview of all boards ----
+
+    private async Task LoadBoardsAsync()
+    {
+        List<BingoBoardCardViewModel> boards = (await _boardService.LoadSavesAsync())
+            .OrderByDescending(save => save.LastOpenedAt ?? save.ImportedAt)
+            .Select(save => new BingoBoardCardViewModel(save, OpenBoardCommand, DeleteBoardCommand))
+            .ToList();
+
+        Boards.Clear();
+        foreach (BingoBoardCardViewModel board in boards)
+        {
+            Boards.Add(board);
+        }
+
+        OnPropertyChanged(nameof(HasBoards));
+        OnPropertyChanged(nameof(HasNoBoards));
+
+        foreach (BingoBoardCardViewModel board in boards)
+        {
+            await board.LoadImagesAsync(_iconCacheService);
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenBoard(BingoBoardCardViewModel board)
+    {
+        StatusMessage = null;
+        await OpenSaveAsync(board.Save);
+    }
+
+    // Removes the player's copy of the board and its progress; files exported or shared earlier are not touched.
+    [RelayCommand]
+    private void DeleteBoard(BingoBoardCardViewModel board)
+    {
+        try
+        {
+            _boardService.DeleteSave(board.Save.Template.Id);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            board.IsConfirmingDelete = false;
+            StatusMessage = $"\"{board.Title}\" could not be deleted: {exception.Message}";
+            return;
+        }
+
+        Boards.Remove(board);
+        StatusMessage = $"Deleted \"{board.Title}\".";
+        OnPropertyChanged(nameof(HasBoards));
+        OnPropertyChanged(nameof(HasNoBoards));
+    }
+
+    [RelayCommand]
+    private async Task BackToBoards()
+    {
+        _currentSave = null;
+        StatusMessage = null;
+        SelectedCell = null;
+        IsEditing = false;
+        HasSave = false;
+        Title = "Bingo";
+        Cells.Clear();
+
+        try
+        {
+            await LoadBoardsAsync();
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+            StatusMessage = "Your bingo boards could not be loaded.";
+        }
+    }
+
+    // ---- Making a board ----
 
     [RelayCommand]
     private void CreateBingo(int selectedSize)
     {
+        StatusMessage = null;
         Title = "New Bingo Board";
         Size = selectedSize;
+        StartsAt = null;
+        EndsAt = null;
         SelectedCell = null;
-        Cells.Clear();
 
-        int totalSquares = selectedSize * selectedSize;
-
-        for (int i = 1; i <= totalSquares; i++)
-        {
-            Cells.Add(new BingoCellViewModel
-            {
-                Number = i,
-                Category = $"Category {i}",
-                GameName = "Unassigned",
-                CategoryDescription = string.Empty
-            });
-        }
-
+        ReplaceCells(Enumerable.Range(1, selectedSize * selectedSize).Select(BingoCellViewModel.ForEditing));
         IsEditing = true;
     }
 
     [RelayCommand]
-    private void FinalizeBoard()
+    private async Task CancelEditing()
     {
+        StatusMessage = null;
         IsEditing = false;
-    }
-
-    [RelayCommand]
-    private void OpenCell(BingoCellViewModel cell)
-    {
-        SelectedCell = cell;
-    }
-
-    [RelayCommand]
-    private void CloseCell()
-    {
         SelectedCell = null;
+
+        if (_currentSave is not null)
+            await OpenSaveAsync(_currentSave);
+        else
+            await BackToBoards();
+    }
+
+    [RelayCommand]
+    private async Task FinalizeBoard()
+    {
+        StatusMessage = null;
+
+        BingoTemplate template = new()
+        {
+            Title = Title.Trim(),
+            Size = Size,
+            StartsAt = StartsAt is { } startsAt ? new DateTimeOffset(startsAt.Date) : null,
+            EndsAt = EndsAt is { } endsAt ? new DateTimeOffset(endsAt.Date.AddDays(1).AddTicks(-1)) : null,
+            Cells = Cells.Select(cell => cell.ToTemplateCell()).ToList()
+        };
+
+        try
+        {
+            // Reading the board back runs the same checks an import does, so a board that is made can always be shared.
+            template = BingoBoardSerializer.ReadTemplate(BingoBoardSerializer.WriteTemplate(template));
+            await StartPlayingAsync(template);
+            StatusMessage = "Your board is ready. Use Export to share it with others.";
+        }
+        catch (BingoFormatException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (InvalidOperationException exception)
+        {
+            StatusMessage = exception.Message;
+        }
+    }
+
+    // ---- Importing, exporting and switching boards ----
+
+    [RelayCommand]
+    private async Task ImportFromFile()
+    {
+        StatusMessage = null;
+
+        try
+        {
+            string? json = await _fileDialogService.OpenBingoBoardAsync();
+            if (json is not null)
+                await ImportTemplateAsync(BingoBoardSerializer.ReadTemplate(json));
+        }
+        catch (Exception exception) when (exception is BingoFormatException or InvalidOperationException)
+        {
+            StatusMessage = exception.Message;
+        }
+        catch (IOException exception)
+        {
+            StatusMessage = $"The file could not be read: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportFromShareCode()
+    {
+        StatusMessage = null;
+
+        if (string.IsNullOrWhiteSpace(ShareCode))
+            return;
+
+        try
+        {
+            await ImportTemplateAsync(BingoBoardSerializer.FromShareCode(ShareCode));
+            ShareCode = string.Empty;
+        }
+        catch (Exception exception) when (exception is BingoFormatException or InvalidOperationException)
+        {
+            StatusMessage = exception.Message;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportToFile()
+    {
+        if (_currentSave is null)
+            return;
+
+        StatusMessage = null;
+        BingoTemplate template = _currentSave.Template;
+
+        try
+        {
+            if (await _fileDialogService.SaveBingoBoardAsync(
+                    $"{ToFileName(template.Title)}.nectarbingo",
+                    BingoBoardSerializer.WriteTemplate(template)))
+            {
+                StatusMessage = "Board exported. It holds the categories and rules, not your games.";
+            }
+        }
+        catch (IOException exception)
+        {
+            StatusMessage = $"The file could not be saved: {exception.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task CopyShareCode()
+    {
+        if (_currentSave is null)
+            return;
+
+        StatusMessage = await _fileDialogService.CopyTextAsync(BingoBoardSerializer.ToShareCode(_currentSave.Template))
+            ? "Share code copied. Others can paste it under Import to add this board."
+            : "The share code could not be copied to the clipboard.";
+    }
+
+    private async Task ImportTemplateAsync(BingoTemplate template)
+    {
+        // Importing a board again opens the progress the player already has instead of starting over.
+        if (_boardService.HasSave(template.Id) && await _boardService.LoadSaveAsync(template.Id) is { } existing)
+        {
+            IsEditing = false;
+            await OpenSaveAsync(existing);
+            StatusMessage = $"You already have \"{template.Title}\"; your progress on it is opened.";
+            return;
+        }
+
+        await StartPlayingAsync(template);
+        StatusMessage = $"Imported \"{template.Title}\". Click a cell to choose a game for it.";
+    }
+
+    private async Task StartPlayingAsync(BingoTemplate template)
+    {
+        BingoSave save = _boardService.StartBoard(template);
+        await _boardService.SaveAsync(save);
+
+        IsEditing = false;
+        await OpenSaveAsync(save);
+    }
+
+    private async Task OpenSaveAsync(BingoSave save)
+    {
+        _matchingCancellation?.Cancel();
+        _matchingGames.Clear();
+        _ = GetUnfinishedGamesAsync();
+        _currentSave = save;
+        SelectedCell = null;
+        Title = save.Template.Title;
+        Size = save.Template.Size;
+        BoardDetails = DescribeBoard(save);
+
+        ReplaceCells(save.Template.Cells.Select((templateCell, index) =>
+            BingoCellViewModel.ForPlaying(index + 1, templateCell, save.FindCell(templateCell.Id))));
+
+        foreach (BingoCellViewModel cell in Cells.Where(cell => cell.HasGame))
+        {
+            _ = LoadImageAsync(cell);
+        }
+
+        HasSave = true;
+        UpdateProgress();
+
+        save.LastOpenedAt = DateTimeOffset.UtcNow;
+        await PersistAsync(save);
+
+        // Playtime and achievements change between visits, so every rule is checked again.
+        await CheckAllCellsAsync(save);
+    }
+
+    // ---- Playing a board ----
+
+    [RelayCommand]
+    private void OpenCell(BingoCellViewModel cell) => SelectedCell = cell;
+
+    [RelayCommand]
+    private void CloseCell() => SelectedCell = null;
+
+    [RelayCommand]
+    private async Task AssignGame(Game game)
+    {
+        if (SelectedCell is not { } cell || _currentSave is not { } save || IsEditing)
+            return;
+
+        BingoSaveCell saveCell = save.AssignGame(cell.CellId, game.AppId, game.Title);
+        cell.ShowProgress(saveCell, isChecking: true);
+        GameSearchText = string.Empty;
+        UpdateProgress();
+
+        _ = LoadImageAsync(cell);
+        await PersistAsync(save);
+        await CheckCellAsync(save, cell);
+    }
+
+    [RelayCommand]
+    private async Task RemoveGame()
+    {
+        if (SelectedCell is not { } cell || _currentSave is not { } save)
+            return;
+
+        save.ClearGame(cell.CellId);
+        cell.ShowProgress(null);
+        UpdateProgress();
+        await PersistAsync(save);
+    }
+
+    [RelayCommand]
+    private async Task CheckSelectedCell()
+    {
+        if (SelectedCell is { } cell && _currentSave is { } save)
+            await CheckCellAsync(save, cell, refreshAchievements: true);
+    }
+
+    private async Task CheckAllCellsAsync(BingoSave save)
+    {
+        foreach (BingoCellViewModel cell in Cells.Where(cell => cell.HasGame).ToList())
+        {
+            // The player opened another board meanwhile; its cells are not these.
+            if (_currentSave != save)
+                return;
+
+            await CheckCellAsync(save, cell, persist: false);
+        }
+
+        if (_currentSave == save)
+            await PersistAsync(save);
+    }
+
+    private async Task CheckCellAsync(
+        BingoSave save,
+        BingoCellViewModel cell,
+        bool persist = true,
+        bool refreshAchievements = false)
+    {
+        if (save.FindCell(cell.CellId) is not { } saveCell)
+            return;
+
+        cell.ShowProgress(saveCell, isChecking: true);
+        await _boardService.CheckCellAsync(save, cell.CellId, refreshAchievements);
+
+        // The game may have been changed or removed while its rule was checked; show what the save holds now.
+        if (_currentSave == save)
+        {
+            cell.ShowProgress(save.FindCell(cell.CellId));
+            UpdateProgress();
+        }
+
+        if (persist)
+            await PersistAsync(save);
+    }
+
+    private async Task PersistAsync(BingoSave save)
+    {
+        try
+        {
+            await _boardService.SaveAsync(save);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine(exception);
+            StatusMessage = "Your progress could not be saved. Check that Nectar can write to its data folder.";
+        }
+    }
+
+    private void ReplaceCells(IEnumerable<BingoCellViewModel> cells)
+    {
+        Cells.Clear();
+        foreach (BingoCellViewModel cell in cells)
+        {
+            Cells.Add(cell);
+        }
+    }
+
+    private void UpdateProgress()
+    {
+        List<bool> done = Cells.Select(cell => cell.IsCompleted).ToList();
+        string bingos = BingoProgress.DescribeLines(BingoProgress.CountCompletedLines(Size, done));
+
+        ProgressText = $"{done.Count(isDone => isDone)} of {Cells.Count} done" +
+                       (bingos.Length > 0 ? $" · {bingos}" : string.Empty);
+    }
+
+    // ---- Choosing games ----
+
+    private Task<IReadOnlyList<Game>> GetUnfinishedGamesAsync() =>
+        _unfinishedGamesLoad ??= LoadUnfinishedGamesAsync();
+
+    // Games without achievements, or with all of them unlocked, can never complete a cell, so they are never offered.
+    private async Task<IReadOnlyList<Game>> LoadUnfinishedGamesAsync()
+    {
+        try
+        {
+            List<Game> library = await _steamApi.GetUserLibrary();
+            _unfinishedGames = await _ruleEngine.FindUnfinishedGamesAsync(library);
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+            _unfinishedGamesError = "Your games could not be loaded from Steam.";
+        }
+
+        _hasLoadedUnfinishedGames = true;
+        UpdateGameSearchResults();
+        return _unfinishedGames;
+    }
+
+    // While playing, the picker only offers games that meet the cell's rule. A cell without a rule, or one that
+    // every game meets, offers every unfinished game.
+    private static bool NeedsMatching(BingoCellViewModel cell) => cell.Rule is not (null or AlwaysRule);
+
+    private async Task FindMatchingGamesAsync(BingoCellViewModel cell)
+    {
+        if (_currentSave is not { } save || cell.Rule is not { } rule || _matchingGames.ContainsKey(cell.CellId))
+            return;
+
+        _matchingCancellation?.Cancel();
+        CancellationTokenSource cancellation = new();
+        _matchingCancellation = cancellation;
+        IsFindingGames = true;
+
+        try
+        {
+            IReadOnlyList<Game> library = await GetUnfinishedGamesAsync();
+            IReadOnlyList<Game> matches = await _ruleEngine.FindMatchingGamesAsync(
+                rule, library, save.BingoStartedAt, save.PlayerName, cancellation.Token);
+
+            // The results stay valid while this board is open, so opening the cell again is instant.
+            if (_currentSave == save)
+                _matchingGames[cell.CellId] = matches;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+            GamePickerError = "Your games could not be checked against this rule. All games are shown.";
+        }
+
+        if (_matchingCancellation == cancellation)
+        {
+            IsFindingGames = false;
+            UpdateGameSearchResults();
+        }
+    }
+
+    private void UpdateGameSearchResults()
+    {
+        string search = GameSearchText.Trim();
+        IReadOnlyList<Game> source = GetPickableGames();
+
+        // Alphabetical; while searching, titles that start with the search come first.
+        GameSearchResults = source
+            .Where(game => search.Length == 0 || game.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(game => search.Length > 0 && !game.Title.StartsWith(search, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        UpdateGamePickerMessage(source.Count);
+    }
+
+    private IReadOnlyList<Game> GetPickableGames()
+    {
+        if (SelectedCell is not { } cell || !IsPlaying || !NeedsMatching(cell) || ShowAllGames || GamePickerError is not null)
+            return _unfinishedGames;
+
+        return _matchingGames.TryGetValue(cell.CellId, out IReadOnlyList<Game>? matches) ? matches : [];
+    }
+
+    private void UpdateGamePickerMessage(int pickableCount)
+    {
+        bool filtersByRule = SelectedCell is { } cell && IsPlaying && NeedsMatching(cell);
+        CanShowAllGames = filtersByRule && _hasLoadedUnfinishedGames && _unfinishedGamesError is null;
+
+        if (SelectedCell is null || !IsPlaying)
+            GamePickerMessage = null;
+        else if (_unfinishedGamesError is not null)
+            GamePickerMessage = _unfinishedGamesError;
+        else if (!_hasLoadedUnfinishedGames)
+            GamePickerMessage = "Finding the games in your library you have not completed yet…";
+        else if (!filtersByRule)
+            GamePickerMessage = pickableCount == 0
+                ? "You have no games with achievements left to unlock."
+                : $"{pickableCount} games with achievements left to unlock.";
+        else if (GamePickerError is not null)
+            GamePickerMessage = GamePickerError;
+        else if (ShowAllGames)
+            GamePickerMessage = "Showing all your unfinished games, also those that do not meet this rule.";
+        else if (IsFindingGames)
+            GamePickerMessage = "Finding the games that meet this rule…";
+        else if (pickableCount == 0)
+            GamePickerMessage = "None of your unfinished games meet this rule.";
+        else
+            GamePickerMessage = pickableCount == 1
+                ? "1 of your unfinished games meets this rule."
+                : $"{pickableCount} of your unfinished games meet this rule.";
+    }
+
+    private async Task LoadImageAsync(BingoCellViewModel cell)
+    {
+        if (cell.AppId is not { } appId)
+            return;
+
+        try
+        {
+            Bitmap? image = await _iconCacheService.GetCardArtworkAsync(appId);
+            if (cell.AppId == appId)
+                cell.Image = image;
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
+    }
+
+    private static string DescribeBoard(BingoSave save)
+    {
+        BingoTemplate template = save.Template;
+        List<string> parts = [];
+
+        if (!string.IsNullOrWhiteSpace(template.Author))
+            parts.Add($"By {template.Author}");
+
+        parts.Add(template.StartsAt is { } startsAt
+            ? template.EndsAt is { } endsAt
+                ? $"Runs {FormatDate(startsAt)} to {FormatDate(endsAt)}"
+                : $"Started {FormatDate(startsAt)}"
+            : $"Started {FormatDate(save.ImportedAt)}");
+
+        return string.Join(" · ", parts);
+    }
+
+    private static string FormatDate(DateTimeOffset date) =>
+        date.ToLocalTime().ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+
+    private static string ToFileName(string title)
+    {
+        string name = string.Concat(title.Split(Path.GetInvalidFileNameChars())).Trim();
+        return name.Length == 0 ? "Bingo board" : name;
     }
 }
