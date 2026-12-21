@@ -159,6 +159,9 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
             _ = FindMatchingGamesAsync(cell);
     }
 
+    [RelayCommand]
+    private void ToggleBingoHighlight() => ShowBingoHighlight = !ShowBingoHighlight;
+
     partial void OnShowBingoHighlightChanged(bool value) => new BingoPreferences(value).Save();
 
     partial void OnGameSearchTextChanged(string value) => UpdateGameSearchResults();

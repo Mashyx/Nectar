@@ -117,10 +117,15 @@
                 <StackPanel Spacing="6" IsVisible="{Binding IsPlaying}">
                     <Border Height="1" Background="{StaticResource DividerBrush}" />
                     <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right">
-                        <CheckBox Content="Highlight bingos"
-                                  FontSize="12"
-                                  VerticalAlignment="Center"
-                                  IsChecked="{Binding ShowBingoHighlight}" />
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="breadcrumb-link"
+                                VerticalAlignment="Center"
+                                Command="{Binding ToggleBingoHighlightCommand}">
+                            <Panel>
+                                <TextBlock Text="Hide bingo highlight" IsVisible="{Binding ShowBingoHighlight}" />
+                                <TextBlock Text="Show bingo highlight" IsVisible="{Binding !ShowBingoHighlight}" />
+                            </Panel>
+                        </Button>
                         <Border Classes="active-badge" IsVisible="{Binding IsActiveBoard}" VerticalAlignment="Center">
                             <TextBlock Text="Active board" />
                         </Border>
