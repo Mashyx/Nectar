@@ -1,6 +1,7 @@
 ﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
+             xmlns:models="clr-namespace:Nectar.Public.Models"
              xmlns:domain="clr-namespace:Nectar.Domain.Models;assembly=Nectar.Domain"
              x:Class="Nectar.Public.Views.Components.BingoCellModal"
              x:DataType="viewModels:BingoViewModel">
@@ -61,10 +62,44 @@
                             <TextBlock Classes="field-description"
                                        Text="{Binding SelectedCell.SelectedRuleOption.Explanation}" />
 
-                            <TextBox Classes="settings-input"
-                                     Text="{Binding SelectedCell.TagsText}"
-                                     PlaceholderText="Store tags, separated by commas: Horror, Thriller"
-                                     IsVisible="{Binding SelectedCell.IsTagRule, FallbackValue=False}" />
+                            <!-- The chosen tags, each with a small x to remove it -->
+                            <StackPanel DataContext="{Binding SelectedCell}"
+                                        x:DataType="viewModels:BingoCellViewModel"
+                                        IsVisible="{Binding IsTagRule}">
+                                <ItemsControl ItemsSource="{Binding ChosenTags}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Classes="tag-chip">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <TextBlock Text="{Binding}" FontSize="12" VerticalAlignment="Center" />
+                                                    <Button Theme="{StaticResource PlainButtonTheme}"
+                                                            Classes="tag-chip-remove"
+                                                            AutomationProperties.Name="Remove tag"
+                                                            Command="{Binding $parent[ItemsControl].((viewModels:BingoCellViewModel)DataContext).RemoveTagCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <PathIcon Data="{x:Static models:AppIcons.Close}" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="field-description"
+                                           Text="No tags chosen yet."
+                                           IsVisible="{Binding !HasChosenTags}" />
+                            </StackPanel>
+
+                            <!-- Steam's own tags: pick one to add it above -->
+                            <ComboBox HorizontalAlignment="Stretch"
+                                      PlaceholderText="Add a Steam tag..."
+                                      ItemsSource="{Binding SelectedCell.TagCatalog}"
+                                      SelectedItem="{Binding SelectedCell.PickedTag}"
+                                      IsVisible="{Binding SelectedCell.IsTagRule, FallbackValue=False}" />
 
                             <StackPanel Orientation="Horizontal"
                                         Spacing="10"
@@ -107,12 +142,14 @@
                                         Content="Check again"
                                         Command="{Binding CheckSelectedCellCommand}" />
                                 <Button Classes="toolbar-button"
+                                        IsVisible="{Binding !SelectedCell.IsCompleted, FallbackValue=True}"
                                         Content="Remove"
                                         Command="{Binding RemoveGameCommand}" />
                             </StackPanel>
                         </Grid>
 
                         <TextBox Classes="search-box"
+                                 IsVisible="{Binding !SelectedCell.IsCompleted, FallbackValue=True}"
                                  Text="{Binding GameSearchText}"
                                  PlaceholderText="Search your unfinished games..." />
 
@@ -129,7 +166,7 @@
                                       IsChecked="{Binding ShowAllGames}" />
                         </Grid>
 
-                        <Border Classes="bingo-game-list">
+                        <Border Classes="bingo-game-list" IsVisible="{Binding !SelectedCell.IsCompleted, FallbackValue=True}">
                             <!-- The whole library can be listed, so only the visible rows are created. -->
                             <ItemsControl x:Name="GameList" ItemsSource="{Binding GameSearchResults}" Height="220">
                                     <ItemsControl.Template>

@@ -16,8 +16,8 @@ public sealed record BingoRuleOption(BingoRuleKind Kind, string Title, string Ex
 {
     public static IReadOnlyList<BingoRuleOption> All { get; } =
     [
-        new(BingoRuleKind.Manual, "Picked by the player",
-            "Nectar cannot check this category; players pick a game that fits it themselves."),
+        new(BingoRuleKind.Manual, "Custom rule (you decide)",
+            "A rule Nectar cannot check, such as a game a friend recommended. You pick any game you think fits; Nectar only tracks its achievements."),
         new(BingoRuleKind.Tags, "Has a store tag",
             "The game has at least one of the store tags you list, such as Horror or Cozy. Tags are chosen by Steam players, so they are not always complete."),
         new(BingoRuleKind.ReleaseYear, "Released between years",

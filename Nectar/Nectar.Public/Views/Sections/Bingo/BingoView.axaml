@@ -144,7 +144,7 @@
                                 Classes="bingo-cell"
                                 Classes.completed="{Binding IsCompleted}"
                                 Classes.not-completed="{Binding IsNotCompleted}"
-                                Classes.selected="{Binding IsSelected}"
+                                Classes.in-line="{Binding IsInCompletedLine}"
                                 AutomationProperties.Name="{Binding Category}"
                                 Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).OpenCellCommand}"
                                 CommandParameter="{Binding}">
@@ -154,7 +154,7 @@
                                 <!-- Without a game, the tile says what it asks for -->
                                 <TextBlock Classes="bingo-cell-caption"
                                            Text="{Binding RuleSummary}"
-                                           Margin="12,12,12,44"
+                                           Margin="10,34,10,36"
                                            HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
                                            IsVisible="{Binding !HasGame}" />
@@ -166,7 +166,7 @@
                                     <PathIcon Classes="bingo-cell-check" Data="{x:Static models:AppIcons.Check}" />
                                 </Border>
 
-                                <Border Classes="bingo-cell-label" VerticalAlignment="Bottom">
+                                <Border Classes="bingo-cell-label" Classes.in-line="{Binding IsInCompletedLine}" VerticalAlignment="Bottom">
                                     <TextBlock Classes="bingo-cell-category" Text="{Binding Category}" />
                                 </Border>
                             </Panel>
@@ -174,81 +174,6 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <!-- Details of the selected tile; "Replace game" opens the game picker -->
-            <Border Grid.Row="2"
-                    Classes="cell-panel"
-                    Width="272"
-                    HorizontalAlignment="Right"
-                    VerticalAlignment="Top"
-                    Margin="0,28,6,0"
-                    IsVisible="{Binding ShowCellPanel}">
-                <StackPanel>
-                    <Panel Height="132" Background="{DynamicResource ImagePlaceholderBrush}">
-                        <Image Source="{Binding SelectedCell.Image}" Stretch="UniformToFill" />
-                        <Button Theme="{StaticResource PlainButtonTheme}"
-                                Classes="cell-panel-close"
-                                ToolTip.Tip="Close"
-                                AutomationProperties.Name="Close details"
-                                Command="{Binding ClearSelectionCommand}">
-                            <PathIcon Data="{x:Static models:AppIcons.Close}" />
-                        </Button>
-                    </Panel>
-
-                    <StackPanel Spacing="6" Margin="20,16,20,10">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="cell-panel-eyebrow" Text="SELECTED CATEGORY" />
-                            <TextBlock Grid.Column="1"
-                                       Classes="caption"
-                                       Text="{Binding SelectedCell.PlaytimeText}"
-                                       IsVisible="{Binding SelectedCell.HasPlaytime, FallbackValue=False}" />
-                        </Grid>
-
-                        <TextBlock Classes="section-title"
-                                   Text="{Binding SelectedCell.Category}"
-                                   TextWrapping="Wrap" />
-
-                        <TextBlock Classes="field-label"
-                                   Text="{Binding SelectedCell.GameName}"
-                                   TextWrapping="Wrap"
-                                   IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}" />
-                        <TextBlock Classes="bingo-status"
-                                   Classes.completed="{Binding SelectedCell.IsCompleted, FallbackValue=False}"
-                                   Classes.not-completed="{Binding SelectedCell.IsNotCompleted, FallbackValue=False}"
-                                   Text="{Binding SelectedCell.StatusText}"
-                                   IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}" />
-                        <TextBlock Classes="field-description"
-                                   Text="No game chosen yet."
-                                   IsVisible="{Binding !SelectedCell.HasGame, FallbackValue=False}" />
-
-                        <TextBlock Classes="field-description"
-                                   Margin="0,6,0,0"
-                                   TextWrapping="Wrap"
-                                   Text="{Binding SelectedCell.CategoryDescription}"
-                                   IsVisible="{Binding SelectedCell.HasCategoryDescription, FallbackValue=False}" />
-                        <TextBlock Classes="field-description"
-                                   TextWrapping="Wrap"
-                                   Text="{Binding SelectedCell.RuleSummary}" />
-                    </StackPanel>
-
-                    <Border Height="1" Background="{StaticResource DividerBrush}" />
-                    <Button Theme="{StaticResource PlainButtonTheme}"
-                            Classes="cell-panel-action"
-                            Margin="0,4"
-                            Command="{Binding OpenPickerCommand}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <PathIcon Data="{x:Static models:AppIcons.Sync}" />
-                            <TextBlock Text="Replace game"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}" />
-                            <TextBlock Text="Choose game"
-                                       VerticalAlignment="Center"
-                                       IsVisible="{Binding !SelectedCell.HasGame, FallbackValue=False}" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Border>
-
             <!-- Overview: every saved board as a card that opens it -->
             <ScrollViewer Grid.Row="2"
                           Margin="0,16,0,0"

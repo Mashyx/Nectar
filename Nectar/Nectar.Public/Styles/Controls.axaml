@@ -682,10 +682,15 @@
         <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBrush}" />
     </Style>
 
-    <!-- The tile whose details are shown beside the board. -->
-    <Style Selector="Button.bingo-cell.selected">
-        <Setter Property="BorderBrush" Value="#F28C28" />
+    <!-- Tiles in a finished row, column or diagonal -->
+    <Style Selector="Border.bingo-cell-label.in-line">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
     </Style>
+
+    <Style Selector="Border.bingo-cell-label.in-line TextBlock.bingo-cell-category">
+        <Setter Property="Foreground" Value="{DynamicResource TextOnAccentBrush}" />
+    </Style>
+
 
     <Style Selector="Border.bingo-cell-label">
         <Setter Property="Background" Value="#E6101114" />
@@ -814,6 +819,36 @@
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+    </Style>
+
+    <!-- Tag chips with a small x -->
+    <Style Selector="Border.tag-chip">
+        <Setter Property="Background" Value="{DynamicResource AccentSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentSurfaceBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="10,4,6,4" />
+        <Setter Property="Margin" Value="0,0,6,6" />
+    </Style>
+
+    <Style Selector="Button.tag-chip-remove">
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="16" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.tag-chip-remove:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+    </Style>
+
+    <Style Selector="Button.tag-chip-remove PathIcon">
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Height" Value="8" />
     </Style>
 
     <Style Selector="Border.bingo-modal">

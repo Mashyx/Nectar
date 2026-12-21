@@ -1,4 +1,5 @@
 ﻿using System;
+using Nectar.Services.Steam.API;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -11,11 +12,13 @@ namespace Nectar.Services.Misc;
 public sealed class SteamIconCacheService
 {
     private readonly HttpClient _httpClient;
+    private readonly ISteamApi _steamApi;
     private readonly string _cacheDirectory;
 
-    public SteamIconCacheService(HttpClient httpClient, string? cacheDirectory = null)
+    public SteamIconCacheService(HttpClient httpClient, ISteamApi steamApi, string? cacheDirectory = null)
     {
         _httpClient = httpClient;
+        _steamApi = steamApi;
         _cacheDirectory = cacheDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Nectar",
@@ -171,53 +174,16 @@ public sealed class SteamIconCacheService
         return new Bitmap(stream);
     }
 
+    // Games whose art is not at the usual address (newer games use hashed file names) are looked up in the store service.
     private async Task<string?> GetStoreHeaderUrlAsync(
         uint appId,
         CancellationToken cancellationToken = default)
     {
-        string url =
-            $"https://store.steampowered.com/api/appdetails" +
-            $"?appids={appId}&filters=basic";
-
         try
         {
-            using var response = await _httpClient.GetAsync(
-                url, cancellationToken);
-
-            if (!response.IsSuccessStatusCode)
-                return null;
-
-            string json = await response.Content.ReadAsStringAsync(
-                cancellationToken);
-
-            using var document = JsonDocument.Parse(json);
-
-            if (!document.RootElement.TryGetProperty(
-                    appId.ToString(), out var app))
-                return null;
-
-            if (!app.TryGetProperty("success", out var success) ||
-                !success.GetBoolean())
-                return null;
-
-            if (!app.TryGetProperty("data", out var data))
-                return null;
-
-            if (!data.TryGetProperty("header_image", out var image))
-                return null;
-
-            return image.GetString();
+            return await _steamApi.GetHeaderImageUrl(appId).WaitAsync(cancellationToken);
         }
         catch (HttpRequestException)
-        {
-            return null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-        catch (OperationCanceledException) when (
-            !cancellationToken.IsCancellationRequested)
         {
             return null;
         }
@@ -254,4 +220,4 @@ public sealed class SteamIconCacheService
         public static string GetLibraryHeroUrl(uint appId) =>
             $"{BaseAppUrl}/{appId}/library_hero.jpg";
     }
-}
+}

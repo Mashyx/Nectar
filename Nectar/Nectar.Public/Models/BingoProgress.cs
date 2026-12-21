@@ -28,6 +28,31 @@ public static class BingoProgress
         return lines;
     }
 
+    /// <summary>The indexes of the cells that sit in a finished row, column or diagonal.</summary>
+    public static HashSet<int> CellsInCompletedLines(int size, IReadOnlyList<bool> done)
+    {
+        var cells = new HashSet<int>();
+        if (size == 0 || done.Count != size * size)
+            return cells;
+
+        void AddIfDone(IEnumerable<int> line)
+        {
+            int[] indexes = line.ToArray();
+            if (indexes.All(index => done[index]))
+                cells.UnionWith(indexes);
+        }
+
+        for (int index = 0; index < size; index++)
+        {
+            AddIfDone(Enumerable.Range(0, size).Select(column => index * size + column));
+            AddIfDone(Enumerable.Range(0, size).Select(row => row * size + index));
+        }
+
+        AddIfDone(Enumerable.Range(0, size).Select(index => index * size + index));
+        AddIfDone(Enumerable.Range(0, size).Select(index => index * size + size - 1 - index));
+        return cells;
+    }
+
     public static string DescribeLines(int lines) => lines switch
     {
         0 => string.Empty,

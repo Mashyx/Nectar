@@ -101,6 +101,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         _iconCacheService = iconCacheService;
         _fileDialogService = fileDialogService;
 
+        _ = LoadTagCatalogAsync();
         _ = InitializeAsync(pageRequest.Take());
     }
 
@@ -455,19 +456,12 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
     // ---- Playing a board ----
 
-    // Playing: a tile selects its cell and shows its details; selecting it again clears the selection.
-    // Making a board: a tile opens the editor straight away, as there is nothing to show beside it.
+    // A tile opens its popup straight away: the details and the game picker (or the editor while making a board).
     [RelayCommand]
     private void OpenCell(BingoCellViewModel cell)
     {
-        if (IsEditing)
-        {
-            SelectedCell = cell;
-            IsPickerOpen = true;
-            return;
-        }
-
-        SelectedCell = ReferenceEquals(SelectedCell, cell) ? null : cell;
+        SelectedCell = cell;
+        IsPickerOpen = true;
     }
 
     [RelayCommand]
@@ -482,9 +476,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     private void CloseCell()
     {
         IsPickerOpen = false;
-
-        if (IsEditing)
-            SelectedCell = null;
+        SelectedCell = null;
     }
 
     [RelayCommand]
@@ -493,8 +485,14 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     [RelayCommand]
     private async Task AssignGame(Game game)
     {
-        if (SelectedCell is not { } cell || _currentSave is not { } save || IsEditing)
+        if (SelectedCell is not { } cell || _currentSave is not { } save || IsEditing || cell.IsCompleted)
             return;
+
+        if (Cells.Any(other => !ReferenceEquals(other, cell) && other.AppId == game.AppId))
+        {
+            StatusMessage = $"\"{game.Title}\" is already on this board.";
+            return;
+        }
 
         BingoSaveCell saveCell = save.AssignGame(cell.CellId, game.AppId, game.Title);
         cell.ShowProgress(saveCell, isChecking: true);
@@ -510,7 +508,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     [RelayCommand]
     private async Task RemoveGame()
     {
-        if (SelectedCell is not { } cell || _currentSave is not { } save)
+        if (SelectedCell is not { } cell || _currentSave is not { } save || cell.IsCompleted)
             return;
 
         save.ClearGame(cell.CellId);
@@ -577,12 +575,30 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         }
     }
 
+    private IReadOnlyList<string> _tagCatalog = [];
+
     private void ReplaceCells(IEnumerable<BingoCellViewModel> cells)
     {
         Cells.Clear();
         foreach (BingoCellViewModel cell in cells)
         {
+            cell.SetTagCatalog(_tagCatalog);
             Cells.Add(cell);
+        }
+    }
+
+    // The store tags Steam knows, so a tag rule can be filled in by picking instead of typing.
+    private async Task LoadTagCatalogAsync()
+    {
+        try
+        {
+            _tagCatalog = await _steamApi.GetAllStoreTags();
+            foreach (BingoCellViewModel cell in Cells)
+                cell.SetTagCatalog(_tagCatalog);
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
         }
     }
 
@@ -590,6 +606,10 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     {
         List<bool> done = Cells.Select(cell => cell.IsCompleted).ToList();
         string bingos = BingoProgress.DescribeLines(BingoProgress.CountCompletedLines(Size, done));
+
+        HashSet<int> inLine = BingoProgress.CellsInCompletedLines(Size, done);
+        for (int index = 0; index < Cells.Count; index++)
+            Cells[index].IsInCompletedLine = inLine.Contains(index);
 
         CompletedCount = done.Count(isDone => isDone);
         CellCount = Cells.Count;
@@ -708,7 +728,24 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         UpdateGamePickerMessage(source.Count);
     }
 
+    // A game can only be on one cell of a board, so the games on the other cells are not offered.
     private IReadOnlyList<Game> GetPickableGames()
+    {
+        IReadOnlyList<Game> candidates = GetRuleMatchingGames();
+        if (SelectedCell is not { } selected)
+            return candidates;
+
+        HashSet<uint> usedElsewhere = Cells
+            .Where(cell => !ReferenceEquals(cell, selected) && cell.AppId is not null)
+            .Select(cell => cell.AppId!.Value)
+            .ToHashSet();
+
+        return usedElsewhere.Count == 0
+            ? candidates
+            : candidates.Where(game => !usedElsewhere.Contains(game.AppId)).ToList();
+    }
+
+    private IReadOnlyList<Game> GetRuleMatchingGames()
     {
         if (SelectedCell is not { } cell || !IsPlaying || !NeedsMatching(cell) || ShowAllGames || GamePickerError is not null)
             return _unfinishedGames;

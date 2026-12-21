@@ -20,6 +20,12 @@ public interface ISteamApi
     public Task<int> GetTotalAchievementsForGame(uint appId, bool forceRefresh = false);
     public Task<List<string>> GetGenresForGame(uint appId, bool forceRefresh = false);
 
+    /// <summary>Returns the names of all store tags Steam knows, sorted, cached for 30 days.</summary>
+    public Task<IReadOnlyList<string>> GetAllStoreTags();
+
+    /// <summary>The address of the game's header image from the store service, or null when the store has none.</summary>
+    public Task<string?> GetHeaderImageUrl(uint appId);
+
     /// <summary>Returns the store tags, release date, developers and publishers of a game.</summary>
     public Task<StoreItem> GetStoreItem(uint appId);
 

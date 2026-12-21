@@ -19,8 +19,7 @@ public class NewDeveloperOrPublisherRule : IBingoRule
             .Where(game => game.AppId != context.Game.AppId && game.PlaytimeInMinutes > 0)
             .Select(game => game.AppId)
             .ToList();
-
-        // One batched request for every played game, instead of one request per game.
+        
         IReadOnlyDictionary<uint, StoreItem> otherItems =
             await context.SteamApi.GetStoreItems(otherPlayedGames, cancellationToken);
 

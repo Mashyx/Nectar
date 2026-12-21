@@ -1,5 +1,6 @@
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Nectar.Public.Models;
 using Nectar.Services.Bingo.Boards;
 using Nectar.Services.Bingo.Rules;
@@ -28,8 +29,16 @@ public partial class BingoCellViewModel : ObservableObject
     private BingoRuleOption _selectedRuleOption = BingoRuleOption.Get(BingoRuleKind.Manual);
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Rule), nameof(RuleSummary))]
+    [NotifyPropertyChangedFor(nameof(Rule), nameof(RuleSummary), nameof(ChosenTags), nameof(HasChosenTags))]
     private string _tagsText = string.Empty;
+
+    // Every store tag Steam knows, offered in a dropdown.
+    [ObservableProperty]
+    private IReadOnlyList<string> _tagCatalog = [];
+
+    // Picking a tag in the dropdown adds it to the list and empties the dropdown again.
+    [ObservableProperty]
+    private string? _pickedTag;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Rule), nameof(RuleSummary))]
@@ -61,6 +70,10 @@ public partial class BingoCellViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
+    // Part of a finished row, column or diagonal.
+    [ObservableProperty]
+    private bool _isInCompletedLine;
+
     // Minutes played in the Steam library; kept apart from the save, as playtime changes between visits.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PlaytimeText), nameof(HasPlaytime))]
@@ -91,6 +104,31 @@ public partial class BingoCellViewModel : ObservableObject
         };
         cell.ShowProgress(saveCell);
         return cell;
+    }
+
+    /// <summary>The tags of the rule, shown as removable chips.</summary>
+    public IReadOnlyList<string> ChosenTags => ParseTags();
+
+    public bool HasChosenTags => ChosenTags.Count > 0;
+
+    [RelayCommand]
+    private void RemoveTag(string tag) =>
+        TagsText = string.Join(", ", ParseTags().Where(chosen => !string.Equals(chosen, tag, StringComparison.OrdinalIgnoreCase)));
+
+    public void SetTagCatalog(IReadOnlyList<string> tags) => TagCatalog = tags;
+
+    partial void OnPickedTagChanged(string? value)
+    {
+        if (value is null)
+            return;
+
+        if (!ParseTags().Contains(value, StringComparer.OrdinalIgnoreCase))
+        {
+            string current = TagsText.Trim().TrimEnd(',', ';').TrimEnd();
+            TagsText = current.Length == 0 ? value : $"{current}, {value}";
+        }
+
+        PickedTag = null;
     }
 
     public int Number { get; }

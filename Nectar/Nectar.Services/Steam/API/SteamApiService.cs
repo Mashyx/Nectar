@@ -19,6 +19,14 @@ public class SteamApiService : ISteamApi
     private ISteamApi _steamApiImplementation;
 
     private const int StoreItemBatchSize = 50;
+    private const string StoreAssetsBaseUrl = "https://shared.akamai.steamstatic.com/store_item_assets/";
+
+    // The genres the store shows on a game page; the store service lists them among the game's tags.
+    private static readonly HashSet<string> GenreNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Action", "Adventure", "Casual", "Indie", "Massively Multiplayer", "Racing", "RPG",
+        "Simulation", "Sports", "Strategy", "Free to Play", "Early Access"
+    };
     private static readonly TimeSpan StoreItemExpiration = TimeSpan.FromDays(30);
 
     // Store data is asked for often while bingo rules check a whole library, so it is also kept in memory.
@@ -87,31 +95,47 @@ public class SteamApiService : ISteamApi
             expiration: TimeSpan.FromHours(6),
             forceRefresh: forceRefresh,
             returnExpiredWhileRefreshing: true,
-            fetch: async () =>
-            {
-                SteamWebInterfaceFactory factory = GetInterfaceFactory();
-
-                PlayerService webInterface =
-                    factory.CreateSteamWebInterface<PlayerService>(_httpClient);
-
-                ISteamWebResponse<OwnedGamesResultModel> response =
-                    await webInterface.GetOwnedGamesAsync(
-                        steamId: Settings.UserId,
-                        includeAppInfo: true,
-                        includeFreeGames: true
-                    );
-
-                List<Game> data = new();
-
-                foreach (OwnedGameModel game in response.Data.OwnedGames)
-                {
-                    data.Add(CreateGameObject(game));
-                }
-
-                return data;
-            }
-        );
+            fetch: FetchOwnedGames);
     }
+
+    // Called directly instead of through the SteamWebAPI2 package, which cannot send skip_unvetted_apps.
+    // Steam leaves out apps it has not vetted yet (often new games from small developers) unless it is false.
+    private async Task<List<Game>> FetchOwnedGames()
+    {
+        string url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/" +
+                     $"?key={Uri.EscapeDataString(Settings.ApiKey)}&steamid={Settings.UserId}" +
+                     "&include_appinfo=true&include_played_free_games=true&skip_unvetted_apps=false";
+
+        using HttpResponseMessage response = await _httpClient.GetAsync(url);
+        response.EnsureSuccessStatusCode();
+
+        using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        if (!document.RootElement.TryGetProperty("response", out JsonElement body) ||
+            !body.TryGetProperty("games", out JsonElement games) ||
+            games.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return games.EnumerateArray()
+            .Where(game => game.TryGetProperty("appid", out _))
+            .Select(game => new Game
+            {
+                AppId = game.GetProperty("appid").GetUInt32(),
+                Title = ReadString(game, "name") ?? $"App {game.GetProperty("appid").GetUInt32()}",
+                IconHash = ReadString(game, "img_icon_url") ?? string.Empty,
+                PlaytimeInMinutes = ReadInt(game, "playtime_forever"),
+                RecentPlaytimeInMinutes = ReadInt(game, "playtime_2weeks")
+            })
+            .ToList();
+    }
+
+    private static string? ReadString(JsonElement element, string name) =>
+        element.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static int ReadInt(JsonElement element, string name) =>
+        element.TryGetProperty(name, out JsonElement value) && value.TryGetInt32(out int number) ? number : 0;
     
 
     public async Task<IReadOnlyDictionary<uint, CachedGameData>> GetCachedGameData(IReadOnlyCollection<uint> appIds)
@@ -327,7 +351,7 @@ public class SteamApiService : ISteamApi
                 expiration: TimeSpan.FromDays(30),
                 forceRefresh: forceRefresh,
                 returnExpiredWhileRefreshing: true,
-                fetch: () => FetchGenresFromStore(appId));
+                fetch: () => FetchGenres(appId));
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException)
         {
@@ -335,30 +359,14 @@ public class SteamApiService : ISteamApi
         }
     }
 
-    private async Task<List<string>> FetchGenresFromStore(uint appId)
+    private async Task<List<string>> FetchGenres(uint appId)
     {
-        string url = $"https://store.steampowered.com/api/appdetails?appids={appId}&filters=genres";
-
-        using HttpResponseMessage response = await _httpClient.GetAsync(url);
-        response.EnsureSuccessStatusCode();
-
-        string json = await response.Content.ReadAsStringAsync();
-        using JsonDocument document = JsonDocument.Parse(json);
-
-        if (!document.RootElement.TryGetProperty(appId.ToString(), out JsonElement app) ||
-            !app.TryGetProperty("data", out JsonElement data) ||
-            data.ValueKind != JsonValueKind.Object ||
-            !data.TryGetProperty("genres", out JsonElement genres))
-        {
-            return [];
-        }
-
-        return genres.EnumerateArray()
-            .Select(genre => genre.GetProperty("description").GetString() ?? string.Empty)
-            .Where(genreName => genreName.Length > 0)
-            .Distinct()
-            .ToList();
+        StoreItem item = await GetStoreItem(appId);
+        return item.Tags.Where(GenreNames.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    public async Task<string?> GetHeaderImageUrl(uint appId) =>
+        (await GetStoreItem(appId)).HeaderImageUrl;
 
     public async Task<StoreItem> GetStoreItem(uint appId)
     {
@@ -422,10 +430,10 @@ public class SteamApiService : ISteamApi
         return items;
     }
 
-    private static string GetStoreItemCacheKey(uint appId) => $"store_item_{appId}";
+    private static string GetStoreItemCacheKey(uint appId) => $"store_item_v2_{appId}";
 
     // One store request returns the tags, release date, developers and publishers of many games at once.
-    // This service has no strict rate limit, unlike the store page API (appdetails).
+    // The store service of the Steam Web API; it has no strict rate limit.
     private async Task<Dictionary<uint, StoreItem>> FetchStoreItems(
         IReadOnlyCollection<uint> appIds,
         CancellationToken cancellationToken)
@@ -436,7 +444,7 @@ public class SteamApiService : ISteamApi
         {
             ids = appIds.Select(appId => new { appid = appId }),
             context = new { language = "english", country_code = "US" },
-            data_request = new { include_tag_count = 20, include_release = true, include_basic_info = true }
+            data_request = new { include_tag_count = 20, include_release = true, include_basic_info = true, include_assets = true }
         });
         string url = "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/?input_json=" +
                      Uri.EscapeDataString(request);
@@ -505,8 +513,23 @@ public class SteamApiService : ISteamApi
             ReleaseDate = releaseDate,
             IsComingSoon = isComingSoon || releaseDate > DateTimeOffset.UtcNow,
             Developers = ReadCompanyNames(basicInfo, "developers"),
-            Publishers = ReadCompanyNames(basicInfo, "publishers")
+            Publishers = ReadCompanyNames(basicInfo, "publishers"),
+            HeaderImageUrl = ReadHeaderImageUrl(storeItem)
         };
+    }
+
+    // The store lists each image as a file name and one pattern to build its address from.
+    private static string? ReadHeaderImageUrl(JsonElement storeItem)
+    {
+        if (!storeItem.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Object ||
+            !assets.TryGetProperty("asset_url_format", out JsonElement format) ||
+            !assets.TryGetProperty("header", out JsonElement header) ||
+            format.GetString() is not { Length: > 0 } pattern || header.GetString() is not { Length: > 0 } file)
+        {
+            return null;
+        }
+
+        return StoreAssetsBaseUrl + pattern.Replace("${FILENAME}", file);
     }
 
     private static List<string> ReadCompanyNames(JsonElement basicInfo, string propertyName) =>
@@ -519,6 +542,13 @@ public class SteamApiService : ISteamApi
                 .Where(name => name.Length > 0)
                 .ToList()
             : [];
+
+    public async Task<IReadOnlyList<string>> GetAllStoreTags() =>
+        (await GetStoreTagNames()).Values
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     private async Task<Dictionary<int, string>> GetStoreTagNames()
     {

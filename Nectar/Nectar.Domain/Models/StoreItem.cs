@@ -10,4 +10,7 @@ public class StoreItem
     public bool IsComingSoon { get; init; }
     public List<string> Developers { get; init; } = [];
     public List<string> Publishers { get; init; } = [];
+
+    /// <summary>The address of the game's header image, from the store's asset list. Null when the store gives none.</summary>
+    public string? HeaderImageUrl { get; init; }
 }
