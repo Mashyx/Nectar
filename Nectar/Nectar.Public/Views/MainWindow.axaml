@@ -43,7 +43,7 @@
                             <Image Classes="logo-mark" Source="/Assets/nectar-logo.png" />
                             <TextBlock Classes="logo-text" Text="Nectar" />
                         </StackPanel>
-                        <TextBlock Classes="logo-subtitle" Text="STEAM ACHIEVEMENT HUNTER" />
+                        <TextBlock Classes="logo-subtitle" Text="ACHIEVEMENT HIVE" />
                     </StackPanel>
 
                     <ItemsControl ItemsSource="{Binding MainNavigationItems}">

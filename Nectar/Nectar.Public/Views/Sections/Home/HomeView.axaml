@@ -16,7 +16,7 @@
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <StackPanel Spacing="10">
                     <TextBlock Classes="page-title" Text="{Binding WelcomeText}" />
-                    <TextBlock Classes="page-subtitle" Text="Your Steam achievements, one category at a time." />
+                    <TextBlock Classes="page-subtitle" Text="Track your hunts. Fill your board." />
                 </StackPanel>
 
                 <Button Grid.Column="1"
