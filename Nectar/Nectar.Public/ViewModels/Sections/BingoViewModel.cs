@@ -44,23 +44,33 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     [ObservableProperty] private int _size;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying))]
+    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying), nameof(ShowCellPanel))]
     private bool _isEditing;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying))]
+    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying), nameof(ShowCellPanel))]
     private bool _hasSave;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedCell))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedCell), nameof(ShowCellPanel))]
     private BingoCellViewModel? _selectedCell;
+
+    // The game picker for the selected cell. A cell is first selected, which shows its details beside the board;
+    // the picker is a separate step, opened with "Replace game" (or straight away while a board is being made).
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowCellPanel))]
+    private bool _isPickerOpen;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasStatusMessage))]
     private string? _statusMessage;
 
-    [ObservableProperty] private string _progressText = string.Empty;
+    [ObservableProperty] private string _boardSubtitle = string.Empty;
     [ObservableProperty] private string _boardDetails = string.Empty;
+    [ObservableProperty] private string _totalHoursText = "0h";
+    [ObservableProperty] private string _progressSummary = "0 / 0";
+    [ObservableProperty] private int _completedCount;
+    [ObservableProperty] private int _cellCount;
     [ObservableProperty] private DateTime? _startsAt;
     [ObservableProperty] private DateTime? _endsAt;
     [ObservableProperty] private string _gameSearchText = string.Empty;
@@ -111,17 +121,39 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     public bool IsPlaying => HasSave && !IsEditing;
     public bool CanExport => IsPlaying;
     public bool HasSelectedCell => SelectedCell is not null;
+
+    /// <summary>The details of the selected cell are shown beside the board while no picker is open.</summary>
+    public bool ShowCellPanel => IsPlaying && SelectedCell is not null && !IsPickerOpen;
     public bool HasStatusMessage => !string.IsNullOrEmpty(StatusMessage);
 
-    partial void OnSelectedCellChanged(BingoCellViewModel? value)
+    partial void OnSelectedCellChanged(BingoCellViewModel? oldValue, BingoCellViewModel? newValue)
+    {
+        if (oldValue is not null)
+            oldValue.IsSelected = false;
+        if (newValue is not null)
+            newValue.IsSelected = true;
+        else
+            IsPickerOpen = false;
+
+        PrepareGamePicker();
+    }
+
+    partial void OnIsPickerOpenChanged(bool value)
+    {
+        if (value)
+            PrepareGamePicker();
+    }
+
+    // Starts a fresh search for the selected cell; the games that meet its rule are only looked up once the picker opens.
+    private void PrepareGamePicker()
     {
         GameSearchText = string.Empty;
         ShowAllGames = false;
         GamePickerError = null;
         UpdateGameSearchResults();
 
-        if (value is not null && IsPlaying && NeedsMatching(value))
-            _ = FindMatchingGamesAsync(value);
+        if (IsPickerOpen && SelectedCell is { } cell && IsPlaying && NeedsMatching(cell))
+            _ = FindMatchingGamesAsync(cell);
     }
 
     partial void OnGameSearchTextChanged(string value) => UpdateGameSearchResults();
@@ -412,6 +444,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
         HasSave = true;
         UpdateProgress();
+        _ = LoadPlaytimeAsync();
 
         save.LastOpenedAt = DateTimeOffset.UtcNow;
         await PersistAsync(save);
@@ -422,11 +455,40 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
     // ---- Playing a board ----
 
+    // Playing: a tile selects its cell and shows its details; selecting it again clears the selection.
+    // Making a board: a tile opens the editor straight away, as there is nothing to show beside it.
     [RelayCommand]
-    private void OpenCell(BingoCellViewModel cell) => SelectedCell = cell;
+    private void OpenCell(BingoCellViewModel cell)
+    {
+        if (IsEditing)
+        {
+            SelectedCell = cell;
+            IsPickerOpen = true;
+            return;
+        }
+
+        SelectedCell = ReferenceEquals(SelectedCell, cell) ? null : cell;
+    }
 
     [RelayCommand]
-    private void CloseCell() => SelectedCell = null;
+    private void OpenPicker()
+    {
+        if (SelectedCell is not null)
+            IsPickerOpen = true;
+    }
+
+    // Closes the picker; the cell stays selected while playing, so its details remain beside the board.
+    [RelayCommand]
+    private void CloseCell()
+    {
+        IsPickerOpen = false;
+
+        if (IsEditing)
+            SelectedCell = null;
+    }
+
+    [RelayCommand]
+    private void ClearSelection() => SelectedCell = null;
 
     [RelayCommand]
     private async Task AssignGame(Game game)
@@ -436,6 +498,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
         BingoSaveCell saveCell = save.AssignGame(cell.CellId, game.AppId, game.Title);
         cell.ShowProgress(saveCell, isChecking: true);
+        cell.PlaytimeInMinutes = game.PlaytimeInMinutes;
         GameSearchText = string.Empty;
         UpdateProgress();
 
@@ -528,8 +591,41 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         List<bool> done = Cells.Select(cell => cell.IsCompleted).ToList();
         string bingos = BingoProgress.DescribeLines(BingoProgress.CountCompletedLines(Size, done));
 
-        ProgressText = $"{done.Count(isDone => isDone)} of {Cells.Count} done" +
-                       (bingos.Length > 0 ? $" · {bingos}" : string.Empty);
+        CompletedCount = done.Count(isDone => isDone);
+        CellCount = Cells.Count;
+        ProgressSummary = $"{CompletedCount} / {CellCount}";
+        BoardSubtitle = string.Join("  ·  ", new[] { BoardDetails, bingos }.Where(part => part.Length > 0));
+        UpdateTotalHours();
+    }
+
+    // The hours put into the games on the board, as the Steam library counts them.
+    private void UpdateTotalHours()
+    {
+        double hours = Cells.Where(cell => cell.HasGame).Sum(cell => cell.PlaytimeInMinutes) / 60.0;
+        TotalHoursText = hours >= 10
+            ? $"{Math.Round(hours, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture)}h"
+            : $"{hours.ToString("0.#", CultureInfo.InvariantCulture)}h";
+    }
+
+    private async Task LoadPlaytimeAsync()
+    {
+        try
+        {
+            List<Game> library = await _steamApi.GetUserLibrary();
+            Dictionary<uint, int> minutes = library.ToDictionary(game => game.AppId, game => game.PlaytimeInMinutes);
+
+            foreach (BingoCellViewModel cell in Cells)
+            {
+                if (cell.AppId is { } appId)
+                    cell.PlaytimeInMinutes = minutes.GetValueOrDefault(appId);
+            }
+
+            UpdateTotalHours();
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
     }
 
     // ---- Choosing games ----

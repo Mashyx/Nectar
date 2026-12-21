@@ -93,7 +93,7 @@ public class BingoRuleEngine
                         return;
 
                     int unlocked = data?.UnlockedAchievements?.Value ?? await _steamApi.GetUserAchievementsForGame(appId);
-                    keep[index] = unlocked < total;
+                    keep[index] = true;
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {

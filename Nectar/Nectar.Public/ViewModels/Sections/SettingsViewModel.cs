@@ -62,7 +62,16 @@ public partial class SettingsViewModel : ViewModelBase<SettingsView>
         }
     }
 
+    [ObservableProperty]
+    private bool _isConfirmingReset;
+
     public bool IsConnected => ConnectedProfileName is not null;
+
+    /// <summary>An account is saved, so there is something to reset.</summary>
+    public bool CanReset => _settingsStore.HasAccount;
+
+    /// <summary>No account is saved yet, so the rest of Nectar stays closed until one is.</summary>
+    public bool NeedsAccount => !_settingsStore.HasAccount;
     public bool HasErrorText => !string.IsNullOrEmpty(ErrorText);
     public bool HasSuccessText => !string.IsNullOrEmpty(SuccessText);
 
@@ -106,11 +115,13 @@ public partial class SettingsViewModel : ViewModelBase<SettingsView>
             }
 
             await _settingsStore.SaveAsync(apiKey, steamId.Value);
+            OnPropertyChanged(nameof(NeedsAccount));
+            OnPropertyChanged(nameof(CanReset));
 
             ApiKey = apiKey;
             ProfileText = steamId.Value.ToString(CultureInfo.InvariantCulture);
             await ShowConnectedProfileAsync(profile);
-            SuccessText = "Saved. Nectar now uses this Steam account.";
+            SuccessText = "Saved. Nectar now uses this Steam account; your library and bingo boards are open in the menu.";
         }
         catch (HttpRequestException)
         {
@@ -121,6 +132,45 @@ public partial class SettingsViewModel : ViewModelBase<SettingsView>
             Console.WriteLine(exception);
             ErrorText = "Could not reach Steam. Check your internet connection and try again.";
         }
+    }
+
+    [RelayCommand]
+    private void AskReset() => IsConfirmingReset = true;
+
+    [RelayCommand]
+    private void CancelReset() => IsConfirmingReset = false;
+
+    /// <summary>
+    /// Removes the saved API key and Steam profile and the data that was loaded for them. Bingo boards stay on
+    /// disk, one folder per Steam account, so they are back when the same account is connected again.
+    /// </summary>
+    [RelayCommand]
+    private async Task ResetAsync()
+    {
+        IsConfirmingReset = false;
+        ErrorText = null;
+        SuccessText = null;
+
+        try
+        {
+            await _steamApi.ClearAccountCache();
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
+
+        _settingsStore.Clear();
+
+        ApiKey = string.Empty;
+        ProfileText = string.Empty;
+        IsApiKeyVisible = false;
+        ConnectedProfileName = null;
+        ConnectedAvatar = null;
+
+        OnPropertyChanged(nameof(NeedsAccount));
+        OnPropertyChanged(nameof(CanReset));
+        SuccessText = "Your Steam account was removed from Nectar. Fill in a key and profile to connect again.";
     }
 
     private async Task LoadConnectedProfileAsync(string apiKey, ulong userId)

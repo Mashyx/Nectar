@@ -1,6 +1,5 @@
 ﻿using Avalonia;
 using System;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Nectar.Domain;
 using Nectar.Integrations.Steam;
@@ -20,14 +19,9 @@ public sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        IConfigurationRoot configuration = new ConfigurationBuilder()
-            .SetBasePath(AppContext.BaseDirectory)
-            .AddJsonFile("appsettings.json", optional: true)
-            .Build();
-
         ServiceCollection services = new();
         services.AddRepositories();
-        services.AddSteamIntegration(configuration.GetSection("SteamSettings").Bind);
+        services.AddSteamIntegration();
         services.AddBingoRules();
         services.AddViewModels();
 
@@ -35,7 +29,7 @@ public sealed class Program
 
         // Nothing runs on a UI thread yet, so waiting here cannot deadlock.
         _services.InitializeCacheAsync().GetAwaiter().GetResult();
-        
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

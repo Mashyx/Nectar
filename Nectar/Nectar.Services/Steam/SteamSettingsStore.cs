@@ -9,14 +9,14 @@ public sealed class SteamSettingsStore
 
     private readonly string _filePath;
 
-    public SteamSettingsStore(SteamSettings defaultSettings, string? filePath = null)
+    public SteamSettingsStore(string? filePath = null)
     {
         _filePath = filePath ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Nectar",
             "settings.json");
 
-        Current = Load() ?? defaultSettings;
+        Current = Load() ?? new SteamSettings();
     }
 
     public event EventHandler? Changed;
@@ -41,6 +41,16 @@ public sealed class SteamSettingsStore
         File.Move(temporaryPath, _filePath, overwrite: true);
 
         Current = settings;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Forgets the saved account, so Nectar is back to how it was before a key and profile were entered.</summary>
+    public void Clear()
+    {
+        if (File.Exists(_filePath))
+            File.Delete(_filePath);
+
+        Current = new SteamSettings { MaxRetryCount = Current.MaxRetryCount };
         Changed?.Invoke(this, EventArgs.Empty);
     }
 

@@ -40,7 +40,7 @@ public partial class BingoCellViewModel : ObservableObject
     private decimal? _toYear = DateTime.Now.Year;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasGame))]
+    [NotifyPropertyChangedFor(nameof(HasGame), nameof(HasPlaytime))]
     private uint? _appId;
 
     [ObservableProperty]
@@ -56,6 +56,15 @@ public partial class BingoCellViewModel : ObservableObject
 
     private int _unlockedAchievements;
     private int _totalAchievements;
+
+    // Set by the board page: the tile whose details are shown beside the board.
+    [ObservableProperty]
+    private bool _isSelected;
+
+    // Minutes played in the Steam library; kept apart from the save, as playtime changes between visits.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlaytimeText), nameof(HasPlaytime))]
+    private int _playtimeInMinutes;
 
     private BingoCellViewModel(int number, string cellId, bool isLocked, IBingoRule? lockedRule)
     {
@@ -97,7 +106,14 @@ public partial class BingoCellViewModel : ObservableObject
     public bool IsTagRule => SelectedRuleOption.Kind == BingoRuleKind.Tags;
     public bool IsYearRule => SelectedRuleOption.Kind == BingoRuleKind.ReleaseYear;
 
+    public string NumberText => Number.ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+
     public bool HasGame => AppId is not null;
+    public bool HasPlaytime => HasGame && PlaytimeInMinutes > 0;
+
+    public string PlaytimeText => PlaytimeInMinutes < 60
+        ? $"{PlaytimeInMinutes} min played"
+        : $"{(PlaytimeInMinutes / 60.0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)} h played";
     public bool HasImage => Image is not null;
 
     public bool IsCompleted => Status == BingoCellStatus.Completed;
@@ -131,7 +147,10 @@ public partial class BingoCellViewModel : ObservableObject
     public void ShowProgress(BingoSaveCell? saveCell, bool isChecking = false)
     {
         if (saveCell?.Game.AppId != AppId)
+        {
             Image = null;
+            PlaytimeInMinutes = 0;
+        }
 
         AppId = saveCell?.Game.AppId;
         GameName = saveCell?.Game.Title;

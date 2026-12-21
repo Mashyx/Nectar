@@ -37,11 +37,8 @@
                                    Text="{Binding Title}"
                                    TextTrimming="CharacterEllipsis" />
                         <TextBlock Classes="page-subtitle"
-                                   IsVisible="{Binding IsPlaying}">
-                            <Run Text="{Binding ProgressText}" />
-                            <Run Text="  ·  " />
-                            <Run Text="{Binding BoardDetails}" />
-                        </TextBlock>
+                                   Text="{Binding BoardSubtitle}"
+                                   IsVisible="{Binding IsPlaying}" />
                         <TextBlock Classes="page-subtitle"
                                    Text="Your bingo boards. Make one with your own categories, or import one someone shared."
                                    IsVisible="{Binding IsOverview}" />
@@ -74,15 +71,6 @@
                         </Button.Flyout>
                     </Button>
 
-                    <Button Classes="toolbar-button" Content="Export" IsVisible="{Binding CanExport}">
-                        <Button.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuItem Header="Save as file..." Command="{Binding ExportToFileCommand}" />
-                                <MenuItem Header="Copy share code" Command="{Binding CopyShareCodeCommand}" />
-                            </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
-
                     <Button Classes="primary-button" Content="+ New board" IsEnabled="{Binding !IsEditing}">
                         <Button.Flyout>
                             <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -103,6 +91,26 @@
 
             <!-- Messages and, while making a board, its dates -->
             <StackPanel Grid.Row="1" Spacing="12" Margin="0,16,0,0">
+                <!-- Divider and the share link, once the board exists -->
+                <StackPanel Spacing="6" IsVisible="{Binding IsPlaying}">
+                    <Border Height="1" Background="{StaticResource DividerBrush}" />
+                    <Button Theme="{StaticResource PlainButtonTheme}"
+                            Classes="breadcrumb-link"
+                            HorizontalAlignment="Right"
+                            IsVisible="{Binding CanExport}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="Share board" VerticalAlignment="Center" />
+                            <PathIcon Data="{x:Static models:AppIcons.ArrowUpRight}" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                <MenuItem Header="Save as file..." Command="{Binding ExportToFileCommand}" />
+                                <MenuItem Header="Copy share code" Command="{Binding CopyShareCodeCommand}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+
                 <Border Classes="settings-note" IsVisible="{Binding HasStatusMessage}">
                     <TextBlock Classes="field-description" Text="{Binding StatusMessage}" />
                 </Border>
@@ -136,40 +144,110 @@
                                 Classes="bingo-cell"
                                 Classes.completed="{Binding IsCompleted}"
                                 Classes.not-completed="{Binding IsNotCompleted}"
+                                Classes.selected="{Binding IsSelected}"
                                 AutomationProperties.Name="{Binding Category}"
                                 Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).OpenCellCommand}"
                                 CommandParameter="{Binding}">
                             <Panel>
                                 <Image Source="{Binding Image}" Stretch="UniformToFill" />
-                                <Border Classes="bingo-cell-overlay" IsVisible="{Binding HasImage}" />
 
-                                <Grid RowDefinitions="Auto,*,Auto" Margin="10,8">
-                                    <Grid ColumnDefinitions="*,Auto">
-                                        <TextBlock Classes="bingo-cell-number" Text="{Binding Number, StringFormat='#{0}'}" />
-                                        <PathIcon Grid.Column="1"
-                                                  Classes="bingo-cell-check"
-                                                  Data="{x:Static models:AppIcons.Check}"
-                                                  IsVisible="{Binding IsCompleted}" />
-                                    </Grid>
+                                <!-- Without a game, the tile says what it asks for -->
+                                <TextBlock Classes="bingo-cell-caption"
+                                           Text="{Binding RuleSummary}"
+                                           Margin="12,12,12,44"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           IsVisible="{Binding !HasGame}" />
 
-                                    <TextBlock Grid.Row="1"
-                                               Classes="bingo-cell-category"
-                                               Text="{Binding Category}" />
+                                <Border Classes="bingo-cell-badge" IsVisible="{Binding !IsCompleted}">
+                                    <TextBlock Classes="bingo-cell-number" Text="{Binding NumberText}" />
+                                </Border>
+                                <Border Classes="bingo-cell-check-badge" IsVisible="{Binding IsCompleted}">
+                                    <PathIcon Classes="bingo-cell-check" Data="{x:Static models:AppIcons.Check}" />
+                                </Border>
 
-                                    <TextBlock Grid.Row="2"
-                                               Classes="bingo-cell-caption"
-                                               Text="{Binding GameName}"
-                                               IsVisible="{Binding HasGame}" />
-                                    <TextBlock Grid.Row="2"
-                                               Classes="bingo-cell-caption"
-                                               Text="{Binding RuleSummary}"
-                                               IsVisible="{Binding !HasGame}" />
-                                </Grid>
+                                <Border Classes="bingo-cell-label" VerticalAlignment="Bottom">
+                                    <TextBlock Classes="bingo-cell-category" Text="{Binding Category}" />
+                                </Border>
                             </Panel>
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- Details of the selected tile; "Replace game" opens the game picker -->
+            <Border Grid.Row="2"
+                    Classes="cell-panel"
+                    Width="272"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Top"
+                    Margin="0,28,6,0"
+                    IsVisible="{Binding ShowCellPanel}">
+                <StackPanel>
+                    <Panel Height="132" Background="{DynamicResource ImagePlaceholderBrush}">
+                        <Image Source="{Binding SelectedCell.Image}" Stretch="UniformToFill" />
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="cell-panel-close"
+                                ToolTip.Tip="Close"
+                                AutomationProperties.Name="Close details"
+                                Command="{Binding ClearSelectionCommand}">
+                            <PathIcon Data="{x:Static models:AppIcons.Close}" />
+                        </Button>
+                    </Panel>
+
+                    <StackPanel Spacing="6" Margin="20,16,20,10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="cell-panel-eyebrow" Text="SELECTED CATEGORY" />
+                            <TextBlock Grid.Column="1"
+                                       Classes="caption"
+                                       Text="{Binding SelectedCell.PlaytimeText}"
+                                       IsVisible="{Binding SelectedCell.HasPlaytime, FallbackValue=False}" />
+                        </Grid>
+
+                        <TextBlock Classes="section-title"
+                                   Text="{Binding SelectedCell.Category}"
+                                   TextWrapping="Wrap" />
+
+                        <TextBlock Classes="field-label"
+                                   Text="{Binding SelectedCell.GameName}"
+                                   TextWrapping="Wrap"
+                                   IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}" />
+                        <TextBlock Classes="bingo-status"
+                                   Classes.completed="{Binding SelectedCell.IsCompleted, FallbackValue=False}"
+                                   Classes.not-completed="{Binding SelectedCell.IsNotCompleted, FallbackValue=False}"
+                                   Text="{Binding SelectedCell.StatusText}"
+                                   IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}" />
+                        <TextBlock Classes="field-description"
+                                   Text="No game chosen yet."
+                                   IsVisible="{Binding !SelectedCell.HasGame, FallbackValue=False}" />
+
+                        <TextBlock Classes="field-description"
+                                   Margin="0,6,0,0"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding SelectedCell.CategoryDescription}"
+                                   IsVisible="{Binding SelectedCell.HasCategoryDescription, FallbackValue=False}" />
+                        <TextBlock Classes="field-description"
+                                   TextWrapping="Wrap"
+                                   Text="{Binding SelectedCell.RuleSummary}" />
+                    </StackPanel>
+
+                    <Border Height="1" Background="{StaticResource DividerBrush}" />
+                    <Button Theme="{StaticResource PlainButtonTheme}"
+                            Classes="cell-panel-action"
+                            Margin="0,4"
+                            Command="{Binding OpenPickerCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <PathIcon Data="{x:Static models:AppIcons.Sync}" />
+                            <TextBlock Text="Replace game"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding SelectedCell.HasGame, FallbackValue=False}" />
+                            <TextBlock Text="Choose game"
+                                       VerticalAlignment="Center"
+                                       IsVisible="{Binding !SelectedCell.HasGame, FallbackValue=False}" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
 
             <!-- Overview: every saved board as a card that opens it -->
             <ScrollViewer Grid.Row="2"
@@ -260,6 +338,53 @@
                            Text="Start a new board with + New board, or use Import to add one from a file or share code." />
             </StackPanel>
 
+            <!-- Totals, once the board exists -->
+            <Grid Grid.Row="3"
+                  ColumnDefinitions="*,Auto,Auto"
+                  ColumnSpacing="12"
+                  Margin="0,16,0,0"
+                  IsVisible="{Binding IsPlaying}">
+                <StackPanel Orientation="Horizontal" Spacing="18" VerticalAlignment="Bottom" Margin="4,0,0,4">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Width="11" Height="11"
+                                  Foreground="{DynamicResource AccentBrush}"
+                                  Data="{x:Static models:AppIcons.Check}" />
+                        <TextBlock Classes="caption" Text="Completed" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <PathIcon Width="11" Height="11"
+                                  Foreground="{DynamicResource TextMutedBrush}"
+                                  Data="{x:Static models:AppIcons.OutlinedCircle}" />
+                        <TextBlock Classes="caption" Text="Not complete" />
+                    </StackPanel>
+                </StackPanel>
+
+                <Border Grid.Column="1" Classes="bingo-stat">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24" VerticalAlignment="Center">
+                        <TextBlock Classes="field-label" Text="Total hours played" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1"
+                                   Classes="bingo-stat-value"
+                                   Text="{Binding TotalHoursText}"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="2" Classes="bingo-stat">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="24">
+                            <TextBlock Classes="field-label" Text="Your progress" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Classes="bingo-stat-value"
+                                       Text="{Binding ProgressSummary}"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                        <ProgressBar Classes="board-progress"
+                                     Maximum="{Binding CellCount}"
+                                     Value="{Binding CompletedCount}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
             <!-- Making a board -->
             <StackPanel Grid.Row="3"
                         Orientation="Horizontal"
@@ -273,6 +398,6 @@
         </Grid>
 
         <!-- Cell details -->
-        <components:BingoCellModal IsVisible="{Binding HasSelectedCell}" />
+        <components:BingoCellModal IsVisible="{Binding IsPickerOpen}" />
     </Panel>
 </UserControl>

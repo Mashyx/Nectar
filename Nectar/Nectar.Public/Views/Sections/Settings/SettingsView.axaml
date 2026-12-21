@@ -17,6 +17,16 @@
                            Text="Connect Nectar to your Steam account to load your library and achievements." />
             </StackPanel>
 
+            <!-- Shown until an account is saved: the rest of Nectar stays closed until then. -->
+            <Border Background="{DynamicResource AccentSurfaceBrush}"
+                    CornerRadius="{DynamicResource SmallCornerRadius}"
+                    Padding="16,12"
+                    IsVisible="{Binding NeedsAccount}">
+                <TextBlock TextWrapping="Wrap"
+                           Foreground="{DynamicResource AccentBrush}"
+                           Text="Fill in your Steam Web API key and your Steam profile below and save them. Your library, achievements and bingo boards open once Nectar knows your account." />
+            </Border>
+
             <Border Classes="settings-section">
                 <StackPanel Spacing="22">
 
@@ -136,6 +146,38 @@
                                    Text="{Binding SuccessText}"
                                    IsVisible="{Binding HasSuccessText}" />
                     </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Only shown while an account is saved: there is nothing to remove before that. -->
+            <Border Classes="settings-section" IsVisible="{Binding CanReset}">
+                <StackPanel Spacing="16">
+                    <TextBlock Classes="section-title" Text="Reset Nectar" />
+                    <TextBlock Classes="field-description"
+                               TextWrapping="Wrap"
+                               Text="Removes your API key and Steam profile from Nectar and clears the library and achievements it loaded for them. Your bingo boards are kept and are back when you connect the same account again." />
+
+                    <Button Classes="toolbar-button"
+                            HorizontalAlignment="Left"
+                            Content="Reset Nectar..."
+                            Command="{Binding AskResetCommand}"
+                            IsVisible="{Binding !IsConfirmingReset}" />
+
+                    <Border Classes="board-delete-confirm" IsVisible="{Binding IsConfirmingReset}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="field-label"
+                                       TextWrapping="Wrap"
+                                       Text="Remove your Steam account from Nectar?" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="toolbar-button"
+                                        Content="Cancel"
+                                        Command="{Binding CancelResetCommand}" />
+                                <Button Classes="danger-button"
+                                        Content="Reset"
+                                        Command="{Binding ResetCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
             </Border>
         </StackPanel>

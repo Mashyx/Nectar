@@ -29,7 +29,12 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
     private object? _currentPage;
 
     [ObservableProperty]
-    private string _profileName = "Steam";
+    private string _profileName = "Not connected";
+
+    // Until a Steam account is saved on the settings page, every other page is closed and Steam is never asked.
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(NavigateCommand), nameof(SyncCommand))]
+    private bool _hasAccount;
 
     [ObservableProperty]
     private Bitmap? _profileAvatar;
@@ -79,14 +84,43 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         navigationService.SectionRequested += (_, pageType) => OpenSection(pageType);
         navigationService.BackRequested += (_, _) => GoBack();
 
-        settingsStore.Changed += (_, _) => LoadAccountData();
+        settingsStore.Changed += (_, _) =>
+        {
+            HasAccount = settingsStore.HasAccount;
+            if (HasAccount)
+            {
+                LoadAccountData();
+            }
+            else
+            {
+                ForgetAccountData();
+            }
+        };
 
-        if (settingsStore.HasAccount)
+        HasAccount = settingsStore.HasAccount;
+        if (HasAccount)
         {
             Navigate(_homeNavigationItem);
             LoadAccountData();
         }
         else
+        {
+            Navigate(SettingsNavigationItem);
+        }
+    }
+
+    private bool CanNavigate(NavigationItem? navigationItem) =>
+        HasAccount || navigationItem == SettingsNavigationItem;
+
+    // The account was removed on the settings page, which stays open; the rest of the app is closed again.
+    private void ForgetAccountData()
+    {
+        ProfileName = "Not connected";
+        ProfileAvatar = null;
+        _libraryNavigationItem.Count = null;
+        _previousPages.Clear();
+
+        if (_activeNavigationItem != SettingsNavigationItem)
         {
             Navigate(SettingsNavigationItem);
         }
@@ -98,9 +132,12 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         _ = LoadLibraryCountAsync();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanNavigate))]
     private void Navigate(NavigationItem navigationItem)
     {
+        if (!CanNavigate(navigationItem))
+            return;
+
         if (_activeNavigationItem is not null)
         {
             _activeNavigationItem.IsActive = false;
@@ -142,7 +179,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasAccount))]
     private async Task SyncAsync()
     {
         try
