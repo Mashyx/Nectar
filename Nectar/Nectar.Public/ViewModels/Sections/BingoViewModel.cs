@@ -1,4 +1,6 @@
 ﻿using System.Collections.ObjectModel;
+using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nectar.Public.Views;
@@ -8,6 +10,7 @@ namespace Nectar.Public.ViewModels;
 public partial class BingoCellViewModel : ObservableObject
 {
     [ObservableProperty] private int _number;
+    [ObservableProperty] private Bitmap? _image;
     [ObservableProperty] private string _category = string.Empty;
     [ObservableProperty] private string _gameName = string.Empty;
     [ObservableProperty] private string _categoryDescription = string.Empty;

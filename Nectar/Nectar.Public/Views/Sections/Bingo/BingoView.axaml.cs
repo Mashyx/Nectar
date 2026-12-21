@@ -8,6 +8,5 @@ public partial class BingoView : UserControl
     public BingoView()
     {
         InitializeComponent();
-        DataContext = new BingoViewModel();
     }
 }

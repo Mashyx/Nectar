@@ -1,0 +1,81 @@
+﻿<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
+             xmlns:views="clr-namespace:Nectar.Public.Views"
+             x:Class="Nectar.Public.Views.BingoCellModal"
+             x:DataType="viewModels:BingoCellViewModel">
+
+    <Border Background="#99000000"
+            PointerPressed="OnBackdropPointerPressed">
+
+        <Border Background="{DynamicResource SystemRegionBrush}"
+                BorderBrush="{DynamicResource SystemBaseLowColor}"
+                BorderThickness="1"
+                CornerRadius="8"
+                BoxShadow="0 8 32 0 #80000000"
+                Padding="20"
+                Width="360"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center">
+
+            <StackPanel Spacing="12">
+                <Border CornerRadius="6"
+                        ClipToBounds="True"
+                        Height="160"
+                        Background="#22FFFFFF">
+                    <Image Source="{Binding Image}"
+                           Stretch="UniformToFill" />
+                </Border>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Category"
+                               FontSize="12"
+                               Opacity="0.65" />
+
+                    <TextBox Text="{Binding Category}"
+                             PlaceholderText="Enter category name..."
+                             IsVisible="{Binding $parent[views:BingoCellModal].IsEditing}" />
+
+                    <TextBlock Text="{Binding Category}"
+                               FontSize="18"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding !$parent[views:BingoCellModal].IsEditing}" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Game name"
+                               FontSize="12"
+                               Opacity="0.65" />
+
+                    <TextBlock Text="{Binding GameName}"
+                               FontSize="14"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Category Description"
+                               FontSize="12"
+                               Opacity="0.65" />
+
+                    <TextBox Text="{Binding CategoryDescription}"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Height="80"
+                             PlaceholderText="Describe the objective..."
+                             IsVisible="{Binding $parent[views:BingoCellModal].IsEditing}" />
+
+                    <TextBlock Text="{Binding CategoryDescription}"
+                               FontSize="14"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding !$parent[views:BingoCellModal].IsEditing}" />
+                </StackPanel>
+
+                <Button Content="Done"
+                        Command="{Binding $parent[views:BingoCellModal].CloseCommand}"
+                        HorizontalAlignment="Right"
+                        Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>

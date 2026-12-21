@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
+             xmlns:views="clr-namespace:Nectar.Public.Views"
              mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="350"
              x:Class="Nectar.Public.Views.BingoView"
              x:DataType="viewModels:BingoViewModel">
@@ -94,59 +95,12 @@
                 Margin="0,12,0,0" />
 
         <!-- Pop-out Tile Details -->
-        <Border Grid.Row="0"
-                Grid.RowSpan="3"
-                Margin="-16"
-                IsVisible="{Binding SelectedCell, Converter={x:Static ObjectConverters.IsNotNull}}">
-            <Border Background="{DynamicResource SystemRegionBrush}"
-                    BorderBrush="{DynamicResource SystemBaseLowColor}"
-                    BorderThickness="1"
-                    CornerRadius="8"
-                    Padding="20"
-                    Width="360"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center">
-                <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Grid.Column="0"
-                                   Text="{Binding SelectedCell.Number, StringFormat='Tile #{0}'}"
-                                   FontSize="18"
-                                   FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                        <Button Grid.Column="1"
-                                Content="✕"
-                                Command="{Binding CloseCellCommand}" />
-                    </Grid>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Category" FontWeight="SemiBold" />
-                        <TextBox Text="{Binding SelectedCell.Category}"
-                                 IsReadOnly="{Binding !IsEditing}"
-                                 PlaceholderText="Enter category name..." />
-                    </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Game name" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding SelectedCell.GameName}"
-                                   TextWrapping="Wrap"
-                                   Opacity="0.85" />
-                    </StackPanel>
-
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Category description" FontWeight="SemiBold" />
-                        <TextBox Text="{Binding SelectedCell.CategoryDescription}"
-                                 IsReadOnly="{Binding !IsEditing}"
-                                 AcceptsReturn="True"
-                                 TextWrapping="Wrap"
-                                 Height="80"
-                                 PlaceholderText="Describe the objective..." />
-                    </StackPanel>
-
-                    <Button Content="Done"
-                            Command="{Binding CloseCellCommand}"
-                            HorizontalAlignment="Right" />
-                </StackPanel>
-            </Border>
-        </Border>
+        <views:BingoCellModal Grid.Row="0"
+                              Grid.RowSpan="3"
+                              Margin="-16"
+                              DataContext="{Binding SelectedCell}"
+                              IsEditing="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).IsEditing}"
+                              CloseCommand="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).CloseCellCommand}"
+                              IsVisible="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).SelectedCell, Converter={x:Static ObjectConverters.IsNotNull}}" />
     </Grid>
 </UserControl>
