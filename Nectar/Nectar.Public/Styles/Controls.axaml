@@ -663,22 +663,32 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="{DynamicResource LargeCornerRadius}" />
         <Setter Property="ClipToBounds" Value="True" />
     </Style>
 
     <Style Selector="Button.bingo-cell:pointerover">
         <Setter Property="Background" Value="{DynamicResource SurfaceHoverBrush}" />
+    </Style>
+
+    <!-- The tile's outline lies over the picture, so the picture and the label reach the very edge -->
+    <Style Selector="Border.bingo-cell-outline">
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="{DynamicResource LargeCornerRadius}" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+
+    <Style Selector="Button.bingo-cell:pointerover Border.bingo-cell-outline">
         <Setter Property="BorderBrush" Value="{DynamicResource DividerBrush}" />
     </Style>
 
-    <Style Selector="Button.bingo-cell.completed">
+    <Style Selector="Button.bingo-cell.completed Border.bingo-cell-outline">
         <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
     </Style>
 
-    <Style Selector="Button.bingo-cell.not-completed">
+    <Style Selector="Button.bingo-cell.not-completed Border.bingo-cell-outline">
         <Setter Property="BorderBrush" Value="{DynamicResource StatusErrorBrush}" />
     </Style>
 
@@ -694,6 +704,7 @@
 
     <Style Selector="Border.bingo-cell-label">
         <Setter Property="Background" Value="#E6101114" />
+        <Setter Property="CornerRadius" Value="0,0,10,10" />
         <Setter Property="Padding" Value="8,7" />
     </Style>
 

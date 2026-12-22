@@ -179,7 +179,7 @@
                     Background="{DynamicResource ApplicationBackgroundBrush}"
                     IsVisible="{Binding HasBoard}">
             <Panel>
-            <ItemsControl ItemsSource="{Binding Cells}">
+            <ItemsControl ItemsSource="{Binding Cells}" VerticalAlignment="Top">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <UniformGrid Rows="{Binding Size}" Columns="{Binding Size}" />
@@ -196,7 +196,7 @@
                                 AutomationProperties.Name="{Binding Category}"
                                 Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).OpenCellCommand}"
                                 CommandParameter="{Binding}">
-                            <Panel>
+                            <components:AspectRatioPanel>
                                 <Image Source="{Binding Image}" Stretch="UniformToFill" />
 
                                 <!-- Without a game, the tile says what it asks for -->
@@ -217,7 +217,9 @@
                                 <Border Classes="bingo-cell-label" VerticalAlignment="Bottom">
                                     <TextBlock Classes="bingo-cell-category" Text="{Binding Category}" />
                                 </Border>
-                            </Panel>
+
+                                <Border Classes="bingo-cell-outline" />
+                            </components:AspectRatioPanel>
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

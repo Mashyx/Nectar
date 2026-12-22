@@ -17,8 +17,17 @@
             <DataTemplate x:DataType="viewModels:BingoTileViewModel">
                 <Border Classes="bingo-tile" Classes.completed="{Binding IsCompleted}">
                     <Panel>
+                        <!-- The same picture, enlarged and blurred, fills what the whole picture leaves over -->
                         <Image Source="{Binding Image}"
                                Stretch="UniformToFill"
+                               Opacity="0.55"
+                               IsVisible="{Binding HasImage}">
+                            <Image.Effect>
+                                <BlurEffect Radius="10" />
+                            </Image.Effect>
+                        </Image>
+                        <Image Source="{Binding Image}"
+                               Stretch="Uniform"
                                IsVisible="{Binding HasImage}" />
                         <PathIcon Data="{x:Static models:AppIcons.Check}"
                                   IsVisible="{Binding IsCompleted}" />

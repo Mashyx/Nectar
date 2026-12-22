@@ -3,12 +3,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels.Components"
     xmlns:models="clr-namespace:Nectar.Public.Models"
+    xmlns:components="clr-namespace:Nectar.Public.Views.Components"
     x:Class="Nectar.Public.Views.Components.RecentHuntCard"
     x:DataType="viewModels:GameCardViewModel">
 
     <Grid RowDefinitions="Auto,Auto">
 
-        <Grid Height="150" Background="{StaticResource ImagePlaceholderBrush}">
+        <components:AspectRatioPanel Background="{StaticResource ImagePlaceholderBrush}">
             <Image Source="{Binding Image}" Stretch="UniformToFill" />
 
             <Border Classes="status-badge">
@@ -29,7 +30,7 @@
                          VerticalAlignment="Bottom"
                          Value="{Binding AchievementProgress}"
                          IsVisible="{Binding HasAchievements}" />
-        </Grid>
+        </components:AspectRatioPanel>
 
         <StackPanel Grid.Row="1" Margin="16,14,16,16" Spacing="6">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
