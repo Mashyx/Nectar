@@ -177,12 +177,14 @@
                     Grid.Row="2"
                     Margin="-4,12,-4,0"
                     Background="{DynamicResource ApplicationBackgroundBrush}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
                     IsVisible="{Binding HasBoard}">
             <Panel>
             <ItemsControl ItemsSource="{Binding Cells}" VerticalAlignment="Top">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Rows="{Binding Size}" Columns="{Binding Size}" />
+                        <components:BingoBoardPanel BoardSize="{Binding Size}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
 

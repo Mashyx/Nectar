@@ -656,7 +656,7 @@
 
     <!-- Bingo board -->
     <Style Selector="Button.bingo-cell">
-        <Setter Property="Margin" Value="5" />
+        <Setter Property="Margin" Value="0" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
