@@ -1,8 +1,138 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="Nectar.Public.Views.Sections.WordHunt.WordHuntView">
-    Welcome to Avalonia!
+             xmlns:viewModels="using:Nectar.Public.ViewModels.Sections"
+             xmlns:components="using:Nectar.Public.ViewModels.Components"
+             xmlns:models="using:Nectar.Public.Models"
+             mc:Ignorable="d" d:DesignWidth="1060" d:DesignHeight="780"
+             x:Class="Nectar.Public.Views.Sections.WordHunt.WordHuntView"
+             x:DataType="viewModels:WordHuntViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="32,8,32,24" RowSpacing="16">
+        <Grid ColumnDefinitions="*,320" ColumnSpacing="16">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="page-title" Text="Word Hunt" />
+                <TextBlock Classes="page-subtitle" Text="{Binding SummaryText}" />
+            </StackPanel>
+
+            <TextBox Grid.Column="1"
+                     Classes="search-box"
+                     Text="{Binding SearchText}"
+                     PlaceholderText="Search games and achievements...">
+                <TextBox.InnerLeftContent>
+                    <PathIcon Data="{x:Static models:AppIcons.Search}" />
+                </TextBox.InnerLeftContent>
+            </TextBox>
+        </Grid>
+
+        <TextBlock Grid.Row="1"
+                   Classes="caption"
+                   Text="{Binding LoadWarningText}"
+                   IsVisible="{Binding LoadWarningText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                          VerticalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding LetterFilters}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="components:WordHuntLetterFilterViewModel">
+                            <Button Theme="{StaticResource PlainButtonTheme}"
+                                    Classes="word-hunt-letter"
+                                    Classes.active="{Binding IsActive}"
+                                    Margin="0,0,3,0"
+                                    Command="{Binding $parent[UserControl].((viewModels:WordHuntViewModel)DataContext).SelectLetterFilterCommand}"
+                                    CommandParameter="{Binding}">
+                                <TextBlock Text="{Binding Title}" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <Button Grid.Column="1"
+                    Theme="{StaticResource PlainButtonTheme}"
+                    Classes="breadcrumb-link"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Toggle unplayed games filter"
+                    Command="{Binding ToggleUnplayedGamesCommand}">
+                <Panel>
+                    <TextBlock Text="Hide unplayed games" IsVisible="{Binding !HideUnplayedGames}" />
+                    <TextBlock Text="Show unplayed games" IsVisible="{Binding HideUnplayedGames}" />
+                </Panel>
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="3">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding HasVisibleAchievements}">
+                <ItemsControl ItemsSource="{Binding VisibleAchievements}" Margin="0,0,12,16">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="components:WordHuntAchievementViewModel">
+                            <Border Classes="achievement-row">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                    <Border Classes="achievement-icon">
+                                        <PathIcon Data="{x:Static models:AppIcons.OutlinedDiamond}"
+                                                  Width="16" Height="16"
+                                                  Foreground="{StaticResource TextMutedBrush}" />
+                                    </Border>
+
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                                        <TextBlock Classes="achievement-name"
+                                                   Text="{Binding Achievement.Name}" />
+                                        <TextBlock Classes="caption"
+                                                   Text="{Binding GameTitle}" />
+                                        <TextBlock Classes="card-caption"
+                                                   Text="{Binding Achievement.Description}"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="2"
+                                                MinWidth="130"
+                                                VerticalAlignment="Center"
+                                                Spacing="3">
+                                        <TextBlock Classes="achievement-value"
+                                                   Text="{Binding Achievement.GlobalUnlockRateText}" />
+                                        <TextBlock Classes="achievement-label"
+                                                   Text="GLOBAL UNLOCK RATE" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <TextBlock Classes="page-subtitle"
+                       Text="Loading achievements from Steam..."
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Top"
+                       Margin="0,40,0,0"
+                       IsVisible="{Binding IsWaitingForFirstResults}" />
+
+            <TextBlock Classes="page-subtitle"
+                       Text="{Binding EmptyText}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Top"
+                       Margin="0,40,0,0"
+                       IsVisible="{Binding HasNoVisibleAchievements}" />
+
+            <TextBlock Classes="page-subtitle"
+                       Text="{Binding ErrorText}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Top"
+                       Margin="0,40,0,0"
+                       IsVisible="{Binding ErrorText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        </Grid>
+    </Grid>
 </UserControl>

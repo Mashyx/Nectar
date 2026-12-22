@@ -235,6 +235,19 @@ public class SteamApiService : ISteamApi
     public Task<GameAchievementSet?> GetCachedGameAchievements(uint appId) =>
         _cacheService.GetCachedAsync<GameAchievementSet>(GetGameAchievementsCacheKey(appId));
 
+    public async Task<IReadOnlyDictionary<uint, CachedValue<GameAchievementSet>>> GetManyCachedGameAchievements(
+        IReadOnlyCollection<uint> appIds)
+    {
+        uint[] uniqueAppIds = appIds.Distinct().ToArray();
+        Dictionary<string, CachedValue<GameAchievementSet>> cached =
+            await _cacheService.GetManyCachedAsync<GameAchievementSet>(
+                uniqueAppIds.Select(GetGameAchievementsCacheKey));
+
+        return uniqueAppIds
+            .Where(appId => cached.ContainsKey(GetGameAchievementsCacheKey(appId)))
+            .ToDictionary(appId => appId, appId => cached[GetGameAchievementsCacheKey(appId)]);
+    }
+
     public async Task<GameAchievementSet> GetGameAchievements(uint appId, bool forceRefresh = false)
     {
         return await _cacheService.GetOrFetchAsync(
