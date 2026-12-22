@@ -41,6 +41,9 @@ public partial class BingoCellViewModel : ObservableObject
     private string? _pickedTag;
 
     [ObservableProperty]
+    private string _tagSearchText = string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Rule), nameof(RuleSummary))]
     private decimal? _fromYear = DateTime.Now.Year;
 
@@ -130,6 +133,7 @@ public partial class BingoCellViewModel : ObservableObject
         }
 
         PickedTag = null;
+        TagSearchText = string.Empty;
     }
 
     public int Number { get; }
