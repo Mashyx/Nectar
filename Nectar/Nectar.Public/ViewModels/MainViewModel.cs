@@ -7,6 +7,7 @@ using Nectar.Integrations.Steam;
 using Nectar.Public.Models;
 using Nectar.Public.Views;
 using Nectar.Public.Services;
+using Nectar.Public.ViewModels.Sections;
 using Nectar.Services.Misc;
 using Nectar.Services.Steam.API;
 using Steam.Models.SteamCommunity;
@@ -22,6 +23,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
     private readonly NavigationItem _homeNavigationItem;
     private readonly NavigationItem _libraryNavigationItem;
     private readonly NavigationItem _bingoBoardNavigationItem;
+    private readonly NavigationItem _wordHuntNavigationItem;
     private readonly Stack<object> _previousPages = new();
     private NavigationItem? _activeNavigationItem;
 
@@ -40,6 +42,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
     private Bitmap? _profileAvatar;
 
     public IReadOnlyList<NavigationItem> MainNavigationItems { get; }
+    public IReadOnlyList<NavigationItem> BingoNavigationItems { get; }
     public NavigationItem SettingsNavigationItem { get; }
 
     public MainViewModel(
@@ -71,6 +74,12 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
             Icon = AppIcons.BingoBoard,
             TargetPageType = typeof(BingoViewModel)
         };
+        _wordHuntNavigationItem = new NavigationItem
+        {
+            Title = "Word Hunt",
+            Icon = AppIcons.Search,
+            TargetPageType = typeof(WordHuntViewModel)
+        };
         SettingsNavigationItem = new NavigationItem
         {
             Title = "Settings",
@@ -78,7 +87,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
             TargetPageType = typeof(SettingsViewModel)
         };
 
-        MainNavigationItems = [_homeNavigationItem, _libraryNavigationItem, _bingoBoardNavigationItem];
+        MainNavigationItems = [_homeNavigationItem, _libraryNavigationItem, _bingoBoardNavigationItem, _wordHuntNavigationItem];
 
         navigationService.PageOpened += (_, page) => OpenPage(page);
         navigationService.SectionRequested += (_, pageType) => OpenSection(pageType);
