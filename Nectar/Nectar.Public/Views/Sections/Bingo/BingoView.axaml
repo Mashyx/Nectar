@@ -196,6 +196,7 @@
                                 AutomationProperties.Name="{Binding Category}"
                                 Command="{Binding $parent[UserControl].((viewModels:BingoViewModel)DataContext).OpenCellCommand}"
                                 CommandParameter="{Binding}">
+                            <Border Classes="bingo-cell-body" CornerRadius="{DynamicResource LargeCornerRadius}" ClipToBounds="True">
                             <components:AspectRatioPanel>
                                 <Image Source="{Binding Image}" Stretch="UniformToFill" />
 
@@ -220,6 +221,7 @@
 
                                 <Border Classes="bingo-cell-outline" />
                             </components:AspectRatioPanel>
+                            </Border>
                         </Button>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

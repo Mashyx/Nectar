@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:viewModels="clr-namespace:Nectar.Public.ViewModels"
              xmlns:models="clr-namespace:Nectar.Public.Models"
+             xmlns:components="clr-namespace:Nectar.Public.Views.Components"
              xmlns:domain="clr-namespace:Nectar.Domain.Models;assembly=Nectar.Domain"
              x:Class="Nectar.Public.Views.Components.BingoCellModal"
              x:DataType="viewModels:BingoViewModel">
@@ -19,10 +20,11 @@
 
                     <Border CornerRadius="6"
                             ClipToBounds="True"
-                            Height="150"
                             Background="{DynamicResource ImagePlaceholderBrush}"
                             IsVisible="{Binding SelectedCell.HasImage, FallbackValue=False}">
-                        <Image Source="{Binding SelectedCell.Image}" Stretch="UniformToFill" />
+                        <components:AspectRatioPanel>
+                            <Image Source="{Binding SelectedCell.Image}" Stretch="UniformToFill" />
+                        </components:AspectRatioPanel>
                     </Border>
 
                     <!-- Category -->
