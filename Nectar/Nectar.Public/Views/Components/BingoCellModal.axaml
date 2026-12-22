@@ -102,11 +102,14 @@
                             </ContentControl>
 
                             <!-- Steam's own tags: pick one to add it above -->
-                            <ComboBox HorizontalAlignment="Stretch"
-                                      PlaceholderText="Add a Steam tag..."
-                                      ItemsSource="{Binding SelectedCell.TagCatalog}"
-                                      SelectedItem="{Binding SelectedCell.PickedTag}"
-                                      IsVisible="{Binding SelectedCell.IsTagRule, FallbackValue=False}" />
+                            <AutoCompleteBox HorizontalAlignment="Stretch"
+                                             PlaceholderText="Search Steam tags..."
+                                             ItemsSource="{Binding SelectedCell.TagCatalog}"
+                                             Text="{Binding SelectedCell.TagSearchText, Mode=TwoWay}"
+                                             SelectedItem="{Binding SelectedCell.PickedTag}"
+                                             FilterMode="Contains"
+                                             MinimumPrefixLength="0"
+                                             IsVisible="{Binding SelectedCell.IsTagRule, FallbackValue=False}" />
 
                             <StackPanel Orientation="Horizontal"
                                         Spacing="10"
