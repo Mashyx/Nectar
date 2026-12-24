@@ -12,4 +12,6 @@ public sealed class WordHuntAchievementViewModel
     public string GameTitle { get; }
     public bool IsUnplayed { get; }
     public AchievementViewModel Achievement { get; }
+    public bool IsUnlocked => Achievement.IsUnlocked;
+    public DateTimeOffset? UnlockedAt => Achievement.UnlockedAt;
 }

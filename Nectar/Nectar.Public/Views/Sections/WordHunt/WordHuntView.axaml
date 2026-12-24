@@ -9,7 +9,7 @@
              x:Class="Nectar.Public.Views.Sections.WordHunt.WordHuntView"
              x:DataType="viewModels:WordHuntViewModel">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="32,8,32,24" RowSpacing="16">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" Margin="32,8,32,24" RowSpacing="16">
         <Grid ColumnDefinitions="*,320" ColumnSpacing="16">
             <StackPanel Spacing="8">
                 <TextBlock Classes="page-title" Text="Word Hunt" />
@@ -26,14 +26,37 @@
             </TextBox>
         </Grid>
 
-        <TextBlock Grid.Row="1"
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Tabs}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="components:AchievementTabViewModel">
+                    <Button Theme="{StaticResource PlainButtonTheme}"
+                            Classes="pill-tab"
+                            Classes.active="{Binding IsActive}"
+                            AutomationProperties.Name="{Binding Title}"
+                            Command="{Binding $parent[UserControl].((viewModels:WordHuntViewModel)DataContext).SelectTabCommand}"
+                            CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Grid.Row="2"
                    Classes="caption"
                    Text="{Binding LoadWarningText}"
                    IsVisible="{Binding LoadWarningText, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
-        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="16">
+        <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                          VerticalScrollBarVisibility="Disabled">
+                          VerticalScrollBarVisibility="Disabled"
+                          IsVisible="{Binding !IsShowingObtained}">
                 <ItemsControl ItemsSource="{Binding LetterFilters}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -55,6 +78,19 @@
                 </ItemsControl>
             </ScrollViewer>
 
+            <ComboBox Grid.Column="0"
+                      MinWidth="220"
+                      HorizontalAlignment="Left"
+                      ItemsSource="{Binding WeekOptions}"
+                      SelectedItem="{Binding SelectedWeek}"
+                      IsVisible="{Binding IsShowingObtained}">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate DataType="components:WordHuntWeekViewModel">
+                        <TextBlock Text="{Binding Title}" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+            </ComboBox>
+
             <Button Grid.Column="1"
                     Theme="{StaticResource PlainButtonTheme}"
                     Classes="breadcrumb-link"
@@ -68,7 +104,61 @@
             </Button>
         </Grid>
 
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="4" IsVisible="{Binding IsShowingObtained}">
+            <StackPanel Spacing="6">
+                <TextBlock Classes="section-label" Text="BUILD A WORD" />
+                <Grid ColumnDefinitions="280,*" ColumnSpacing="12">
+                    <TextBox Classes="search-box"
+                             Text="{Binding WordToCheck}"
+                             PlaceholderText="Enter a word..." />
+                </Grid>
+                <TextBlock Classes="caption"
+                           Text="Each letter is matched against achievement names obtained during the selected week." />
+                <ItemsControl ItemsSource="{Binding WordLetters}"
+                              IsVisible="{Binding HasWordToCheck}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="components:WordHuntWordLetterViewModel">
+                            <Border Classes="achievement-row">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                    <Border Classes="achievement-icon"
+                                            Classes.unlocked="{Binding IsObtained}">
+                                        <TextBlock Text="{Binding Letter}"
+                                                   FontSize="16"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   TextAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                Spacing="3"
+                                                IsVisible="{Binding IsObtained}">
+                                        <TextBlock Classes="achievement-name"
+                                                   Text="{Binding SourceAchievement.Achievement.Name}" />
+                                        <TextBlock Classes="caption"
+                                                   Text="{Binding SourceAchievement.GameTitle}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1"
+                                               Classes="caption"
+                                               Text="Not yet obtained"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding !IsObtained}" />
+                                    <TextBlock Grid.Column="2"
+                                               Classes="caption"
+                                               Text="{Binding SourceAchievement.Achievement.StatusDetails}"
+                                               VerticalAlignment="Center"
+                                               HorizontalAlignment="Right"
+                                               IsVisible="{Binding IsObtained}" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="5">
             <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                           IsVisible="{Binding HasVisibleAchievements}">
                 <ItemsControl ItemsSource="{Binding VisibleAchievements}" Margin="0,0,12,16">
@@ -81,10 +171,18 @@
                         <DataTemplate DataType="components:WordHuntAchievementViewModel">
                             <Border Classes="achievement-row">
                                 <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
-                                    <Border Classes="achievement-icon">
-                                        <PathIcon Data="{x:Static models:AppIcons.OutlinedDiamond}"
-                                                  Width="16" Height="16"
-                                                  Foreground="{StaticResource TextMutedBrush}" />
+                                    <Border Classes="achievement-icon"
+                                            Classes.unlocked="{Binding Achievement.IsUnlocked}">
+                                        <Panel>
+                                            <PathIcon Data="{x:Static models:AppIcons.OutlinedDiamond}"
+                                                      Width="16" Height="16"
+                                                      Foreground="{StaticResource TextMutedBrush}"
+                                                      IsVisible="{Binding !Achievement.IsUnlocked}" />
+                                            <PathIcon Data="{x:Static models:AppIcons.Check}"
+                                                      Width="16" Height="16"
+                                                      Foreground="{StaticResource AccentBrush}"
+                                                      IsVisible="{Binding Achievement.IsUnlocked}" />
+                                        </Panel>
                                     </Border>
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
@@ -92,6 +190,9 @@
                                                    Text="{Binding Achievement.Name}" />
                                         <TextBlock Classes="caption"
                                                    Text="{Binding GameTitle}" />
+                                        <TextBlock Classes="caption"
+                                                   Text="{Binding Achievement.StatusDetails}"
+                                                   IsVisible="{Binding Achievement.IsUnlocked}" />
                                         <TextBlock Classes="card-caption"
                                                    Text="{Binding Achievement.Description}"
                                                    TextWrapping="Wrap" />

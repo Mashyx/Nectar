@@ -32,10 +32,22 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
     private string _searchText = string.Empty;
 
     [ObservableProperty]
+    private AchievementTabViewModel? _activeTab;
+
+    [ObservableProperty]
+    private WordHuntWeekViewModel? _selectedWeek;
+
+    [ObservableProperty]
+    private string _wordToCheck = string.Empty;
+
+    [ObservableProperty]
     private bool _hideUnplayedGames;
 
     [ObservableProperty]
     private int _unobtainedAchievementCount;
+
+    [ObservableProperty]
+    private int _obtainedAchievementCount;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LoadWarningText))]
@@ -44,14 +56,28 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
     public WordHuntViewModel(ISteamApi steamApi)
     {
         _steamApi = steamApi;
+        InitializeWeekOptions();
+        ActiveTab = Tabs[0];
         _ = LoadAchievementsAsync();
     }
 
     public ObservableCollection<WordHuntAchievementViewModel> VisibleAchievements { get; } = [];
 
+    public ObservableCollection<WordHuntWordLetterViewModel> WordLetters { get; } = [];
+
+    public ObservableCollection<AchievementTabViewModel> Tabs { get; } =
+    [
+        new("Unobtained", showUnlocked: false),
+        new("Obtained", showUnlocked: true)
+    ];
+
+    public ObservableCollection<WordHuntWeekViewModel> WeekOptions { get; } = [];
+
     public ObservableCollection<WordHuntLetterFilterViewModel> LetterFilters { get; } = CreateLetterFilters();
 
     public bool HasVisibleAchievements => VisibleAchievements.Count > 0;
+
+    public bool HasWordToCheck => WordToCheck.Any(char.IsLetter);
 
     public bool IsWaitingForFirstResults => (IsLoading || IsRefreshing) && !HasVisibleAchievements;
 
@@ -62,8 +88,10 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
             if (IsLoading)
                 return "Loading achievements from your Steam library...";
 
-            string label = UnobtainedAchievementCount == 1 ? "achievement" : "achievements";
-            string summary = $"{UnobtainedAchievementCount:N0} unobtained {label} across your library";
+            int count = ActiveTab?.ShowUnlocked == true ? ObtainedAchievementCount : UnobtainedAchievementCount;
+            string status = ActiveTab?.ShowUnlocked == true ? "obtained" : "unobtained";
+            string label = count == 1 ? "achievement" : "achievements";
+            string summary = $"{count:N0} {status} {label} across your library";
             return IsRefreshing ? $"{summary} · Updating from Steam..." : summary;
         }
     }
@@ -72,17 +100,53 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         ? null
         : $"Could not load achievements for {FailedGameCount} {(FailedGameCount == 1 ? "game" : "games")}.";
 
-    public string EmptyText => _allAchievements.Count == 0
-        ? "No unobtained achievements were found in your Steam library."
-        : "No achievements match the selected filters.";
+    public string EmptyText
+    {
+        get
+        {
+            if (!_allAchievements.Any(achievement => achievement.IsUnlocked == (ActiveTab?.ShowUnlocked ?? false)))
+                return ActiveTab?.ShowUnlocked == true
+                    ? "No obtained achievements were found in your Steam library."
+                    : "No unobtained achievements were found in your Steam library.";
+
+            return "No achievements match the selected filters.";
+        }
+    }
+
+    public bool IsShowingObtained => ActiveTab?.ShowUnlocked == true;
 
     public bool HasNoVisibleAchievements =>
         !IsLoading && !IsRefreshing && ErrorText is null && VisibleAchievements.Count == 0;
 
     partial void OnSearchTextChanged(string value) => ApplyFilters();
     partial void OnHideUnplayedGamesChanged(bool value) => ApplyFilters();
+    partial void OnSelectedWeekChanged(WordHuntWeekViewModel? value)
+    {
+        UpdateWordLetters();
+        ApplyFilters();
+    }
+    partial void OnWordToCheckChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasWordToCheck));
+        UpdateWordLetters();
+    }
 
     partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(SummaryText));
+
+    partial void OnActiveTabChanged(AchievementTabViewModel? oldValue, AchievementTabViewModel? newValue)
+    {
+        if (oldValue is not null)
+            oldValue.IsActive = false;
+        if (newValue is not null)
+            newValue.IsActive = true;
+
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(IsShowingObtained));
+        ApplyFilters();
+    }
+
+    [RelayCommand]
+    private void SelectTab(AchievementTabViewModel tab) => ActiveTab = tab;
 
     [RelayCommand]
     private void SelectLetterFilter(WordHuntLetterFilterViewModel selectedFilter)
@@ -145,18 +209,21 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         _allAchievements = games
             .Where(game => achievementsByGame.ContainsKey(game.AppId))
             .SelectMany(game => achievementsByGame[game.AppId].Achievements
-                .Where(achievement => !achievement.IsUnlocked)
                 .Select((achievement, index) => new WordHuntAchievementViewModel(
                     game.Title,
                     game.PlaytimeInMinutes == 0,
                     new AchievementViewModel(achievement, index))))
-            .OrderBy(item => !HasAlphabeticCharacter(item.Achievement.Name))
+            .OrderBy(item => item.IsUnlocked)
+            .ThenBy(item => !HasAlphabeticCharacter(item.Achievement.Name))
             .ThenBy(item => GetAlphabeticalSortKey(item.Achievement.Name), StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(item => item.GameTitle, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
-        UnobtainedAchievementCount = _allAchievements.Count;
+        UnobtainedAchievementCount = _allAchievements.Count(item => !item.IsUnlocked);
+        ObtainedAchievementCount = _allAchievements.Count(item => item.IsUnlocked);
         OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(EmptyText));
+        UpdateWordLetters();
         ApplyFilters();
     }
 
@@ -186,18 +253,38 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
     private void ApplyFilters()
     {
         string search = SearchText.Trim();
-        IEnumerable<WordHuntAchievementViewModel> achievements = _allAchievements;
+        bool showObtained = ActiveTab?.ShowUnlocked ?? false;
+        IEnumerable<WordHuntAchievementViewModel> achievements =
+            _allAchievements.Where(item => item.IsUnlocked == showObtained);
 
         if (HideUnplayedGames)
             achievements = achievements.Where(item => !item.IsUnplayed);
 
-        WordHuntLetterFilterViewModel? activeFilter = LetterFilters.FirstOrDefault(filter => filter.IsActive);
-        if (activeFilter is { Key: not "All" })
+        if (showObtained)
         {
-            achievements = activeFilter.Key == "#"
-                ? achievements.Where(item => !HasAlphabeticCharacter(item.Achievement.Name))
-                : achievements.Where(item => GetAlphabeticalSortKey(item.Achievement.Name)
-                    .StartsWith(activeFilter.Key, StringComparison.CurrentCultureIgnoreCase));
+            if (SelectedWeek?.StartDate is { } weekStart)
+            {
+                DateTime weekEnd = weekStart.AddDays(7);
+                achievements = achievements.Where(item =>
+                {
+                    if (item.UnlockedAt is not { } unlockedAt)
+                        return false;
+
+                    DateTime localDate = unlockedAt.ToLocalTime().Date;
+                    return localDate >= weekStart && localDate < weekEnd;
+                });
+            }
+        }
+        else
+        {
+            WordHuntLetterFilterViewModel? activeFilter = LetterFilters.FirstOrDefault(filter => filter.IsActive);
+            if (activeFilter is { Key: not "All" })
+            {
+                achievements = activeFilter.Key == "#"
+                    ? achievements.Where(item => !HasAlphabeticCharacter(item.Achievement.Name))
+                    : achievements.Where(item => GetAlphabeticalSortKey(item.Achievement.Name)
+                        .StartsWith(activeFilter.Key, StringComparison.CurrentCultureIgnoreCase));
+            }
         }
 
         if (search.Length > 0)
@@ -218,7 +305,61 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         OnPropertyChanged(nameof(HasVisibleAchievements));
         OnPropertyChanged(nameof(IsWaitingForFirstResults));
         OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(SummaryText));
     }
+
+    private void UpdateWordLetters()
+    {
+        WordLetters.Clear();
+
+        List<WordHuntAchievementViewModel> weeklyAchievements = _allAchievements
+            .Where(item => item.IsUnlocked && IsInSelectedWeek(item))
+            .ToList();
+        HashSet<WordHuntAchievementViewModel> usedAchievements = [];
+
+        foreach (char letter in WordToCheck.Where(char.IsLetter).Select(char.ToUpperInvariant))
+        {
+            WordHuntAchievementViewModel? source = weeklyAchievements.FirstOrDefault(item =>
+                !usedAchievements.Contains(item) &&
+                GetAlphabeticalSortKey(item.Achievement.Name)
+                    .StartsWith(letter.ToString(), StringComparison.OrdinalIgnoreCase));
+
+            if (source is not null)
+                usedAchievements.Add(source);
+
+            WordLetters.Add(new WordHuntWordLetterViewModel(letter, source));
+        }
+    }
+
+    private bool IsInSelectedWeek(WordHuntAchievementViewModel achievement)
+    {
+        if (SelectedWeek?.StartDate is not { } weekStart || achievement.UnlockedAt is not { } unlockedAt)
+            return false;
+
+        DateTime localDate = unlockedAt.ToLocalTime().Date;
+        return localDate >= weekStart && localDate < weekStart.AddDays(7);
+    }
+
+    private void InitializeWeekOptions()
+    {
+        DateTime currentWeekStart = GetWeekStart(DateTime.Today);
+        DateTime lastWeekStart = currentWeekStart.AddDays(-7);
+
+        WeekOptions.Add(CreateWeekOption("Current week", currentWeekStart));
+        WeekOptions.Add(CreateWeekOption("Last week", lastWeekStart));
+        SelectedWeek = WeekOptions[0];
+    }
+
+    private static WordHuntWeekViewModel CreateWeekOption(string label, DateTime weekStart)
+    {
+        DateTime weekEnd = weekStart.AddDays(6);
+        return new WordHuntWeekViewModel(
+            $"{label} ({weekStart:ddd, d MMM} – {weekEnd:ddd, d MMM yyyy})",
+            weekStart);
+    }
+
+    private static DateTime GetWeekStart(DateTime date) =>
+        date.AddDays(-(int)date.DayOfWeek).Date;
 
     private static bool HasAlphabeticCharacter(string value) =>
         value.Any(char.IsLetter);
