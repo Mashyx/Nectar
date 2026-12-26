@@ -25,6 +25,10 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
     private bool _isRefreshing;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SummaryText))]
+    private int _gamesRemaining;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoVisibleAchievements))]
     private string? _errorText;
 
@@ -92,7 +96,9 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
             string status = ActiveTab?.ShowUnlocked == true ? "obtained" : "unobtained";
             string label = count == 1 ? "achievement" : "achievements";
             string summary = $"{count:N0} {status} {label} across your library";
-            return IsRefreshing ? $"{summary} · Updating from Steam..." : summary;
+            return IsRefreshing
+                ? $"{summary} · Updating from Steam ({GamesRemaining} {(GamesRemaining == 1 ? "game" : "games")} left)..."
+                : summary;
         }
     }
 
@@ -177,20 +183,39 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
                                !value.IsFresh)
                 .ToList();
             IsRefreshing = gamesToRefresh.Count > 0;
+            GamesRemaining = gamesToRefresh.Count;
             UpdateAchievements(games, achievementsByGame);
             IsLoading = false;
 
-            var results = await Task.WhenAll(gamesToRefresh.Select(game =>
-                LoadGameAchievementsAsync(game, cached.ContainsKey(game.AppId))));
+            List<Task<(Game Game, GameAchievementSet? Achievements, bool Failed)>> pendingLoads =
+                gamesToRefresh
+                    .Select(game => LoadGameAchievementsAsync(game, cached.ContainsKey(game.AppId)))
+                    .ToList();
+            int completedSinceUpdate = 0;
+            int completedLoads = 0;
 
-            FailedGameCount = results.Count(result => result.Failed);
-            foreach (var result in results)
+            while (pendingLoads.Count > 0)
             {
+                Task<(Game Game, GameAchievementSet? Achievements, bool Failed)> completedLoad =
+                    await Task.WhenAny(pendingLoads);
+                pendingLoads.Remove(completedLoad);
+                var result = await completedLoad;
+
+                completedLoads++;
+                completedSinceUpdate++;
+                GamesRemaining = pendingLoads.Count;
+                if (result.Failed)
+                    FailedGameCount++;
+
                 if (result.Achievements is not null)
                     achievementsByGame[result.Game.AppId] = result.Achievements;
-            }
 
-            UpdateAchievements(games, achievementsByGame);
+                if (completedLoads == 1 || completedSinceUpdate >= 5 || pendingLoads.Count == 0)
+                {
+                    UpdateAchievements(games, achievementsByGame);
+                    completedSinceUpdate = 0;
+                }
+            }
         }
         catch (Exception exception)
         {
@@ -201,6 +226,7 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         {
             IsLoading = false;
             IsRefreshing = false;
+            GamesRemaining = 0;
         }
     }
 
