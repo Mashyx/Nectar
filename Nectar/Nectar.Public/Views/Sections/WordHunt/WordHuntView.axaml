@@ -15,7 +15,7 @@
             <Grid ColumnDefinitions="*,320" ColumnSpacing="16">
                 <StackPanel Spacing="8">
                     <TextBlock Classes="page-title" Text="Word Hunt" />
-                    <TextBlock Classes="page-subtitle" Text="{Binding SummaryText}" />
+                    <TextBlock Classes="page-subtitle" Text="Sort on which letters you are missing for the Word Hunt or let Nectar help you make the word!" />
                 </StackPanel>
 
                 <TextBox Grid.Column="1"
@@ -47,10 +47,6 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-
-            <TextBlock Classes="caption"
-                       Text="{Binding LoadWarningText}"
-                       IsVisible="{Binding LoadWarningText, Converter={x:Static ObjectConverters.IsNotNull}}" />
 
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <ScrollViewer HorizontalScrollBarVisibility="Auto"

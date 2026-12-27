@@ -21,14 +21,6 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
     private bool _isLoading = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SummaryText), nameof(HasNoVisibleAchievements), nameof(IsWaitingForFirstResults))]
-    private bool _isRefreshing;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SummaryText))]
-    private int _gamesRemaining;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoVisibleAchievements))]
     private string? _errorText;
 
@@ -52,10 +44,6 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
 
     [ObservableProperty]
     private int _obtainedAchievementCount;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LoadWarningText))]
-    private int _failedGameCount;
 
     public WordHuntViewModel(ISteamApi steamApi)
     {
@@ -83,29 +71,8 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
 
     public bool HasWordToCheck => WordToCheck.Any(char.IsLetter);
 
-    public bool IsWaitingForFirstResults => (IsLoading || IsRefreshing) && !HasVisibleAchievements;
-
-    public string SummaryText
-    {
-        get
-        {
-            if (IsLoading)
-                return "Loading achievements from your Steam library...";
-
-            int count = ActiveTab?.ShowUnlocked == true ? ObtainedAchievementCount : UnobtainedAchievementCount;
-            string status = ActiveTab?.ShowUnlocked == true ? "obtained" : "unobtained";
-            string label = count == 1 ? "achievement" : "achievements";
-            string summary = $"{count:N0} {status} {label} across your library";
-            return IsRefreshing
-                ? $"{summary} · Updating from Steam ({GamesRemaining} {(GamesRemaining == 1 ? "game" : "games")} left)..."
-                : summary;
-        }
-    }
-
-    public string? LoadWarningText => FailedGameCount == 0
-        ? null
-        : $"Could not load achievements for {FailedGameCount} {(FailedGameCount == 1 ? "game" : "games")}.";
-
+    public bool IsWaitingForFirstResults => (IsLoading) && !HasVisibleAchievements;
+    
     public string EmptyText
     {
         get
@@ -122,7 +89,7 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
     public bool IsShowingObtained => ActiveTab?.ShowUnlocked == true;
 
     public bool HasNoVisibleAchievements =>
-        !IsLoading && !IsRefreshing && ErrorText is null && VisibleAchievements.Count == 0;
+        !IsLoading && ErrorText is null && VisibleAchievements.Count == 0;
 
     partial void OnSearchTextChanged(string value) => ApplyFilters();
     partial void OnHideUnplayedGamesChanged(bool value) => ApplyFilters();
@@ -137,16 +104,13 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         UpdateWordLetters();
     }
 
-    partial void OnIsLoadingChanged(bool value) => OnPropertyChanged(nameof(SummaryText));
-
     partial void OnActiveTabChanged(AchievementTabViewModel? oldValue, AchievementTabViewModel? newValue)
     {
         if (oldValue is not null)
             oldValue.IsActive = false;
         if (newValue is not null)
             newValue.IsActive = true;
-
-        OnPropertyChanged(nameof(SummaryText));
+        
         OnPropertyChanged(nameof(IsShowingObtained));
         ApplyFilters();
     }
@@ -182,8 +146,6 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
                 .Where(game => !cached.TryGetValue(game.AppId, out CachedValue<GameAchievementSet>? value) ||
                                !value.IsFresh)
                 .ToList();
-            IsRefreshing = gamesToRefresh.Count > 0;
-            GamesRemaining = gamesToRefresh.Count;
             UpdateAchievements(games, achievementsByGame);
             IsLoading = false;
 
@@ -203,9 +165,6 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
 
                 completedLoads++;
                 completedSinceUpdate++;
-                GamesRemaining = pendingLoads.Count;
-                if (result.Failed)
-                    FailedGameCount++;
 
                 if (result.Achievements is not null)
                     achievementsByGame[result.Game.AppId] = result.Achievements;
@@ -225,8 +184,6 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         finally
         {
             IsLoading = false;
-            IsRefreshing = false;
-            GamesRemaining = 0;
         }
     }
 
@@ -247,7 +204,6 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
 
         UnobtainedAchievementCount = _allAchievements.Count(item => !item.IsUnlocked);
         ObtainedAchievementCount = _allAchievements.Count(item => item.IsUnlocked);
-        OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(EmptyText));
         UpdateWordLetters();
         ApplyFilters();
@@ -331,7 +287,6 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         OnPropertyChanged(nameof(HasVisibleAchievements));
         OnPropertyChanged(nameof(IsWaitingForFirstResults));
         OnPropertyChanged(nameof(EmptyText));
-        OnPropertyChanged(nameof(SummaryText));
     }
 
     private void UpdateWordLetters()
