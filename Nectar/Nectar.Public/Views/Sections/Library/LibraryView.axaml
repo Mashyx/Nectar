@@ -61,11 +61,11 @@
                 </TextBox.InnerLeftContent>
             </TextBox>
 
-            <AutoCompleteBox Grid.Column="1"
+            <AutoCompleteBox x:Name="TagFilterBox"
+                             Grid.Column="1"
                              Classes="tag-filter"
                              PlaceholderText="All tags"
                              AutomationProperties.Name="Filter by tag"
-                             ItemsSource="{Binding TagCatalog}"
                              Text="{Binding TagText, Mode=TwoWay}"
                              FilterMode="Contains"
                              MinimumPrefixLength="0">
@@ -114,7 +114,9 @@
         <ScrollViewer x:Name="GameScrollViewer"
                       Grid.Row="3"
                       HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl ItemsSource="{Binding VisibleGameRows}" Margin="-8,-8,8,16">
+            <!-- Hidden without results: a virtualizing panel that was measured empty stays stuck at one screen high. -->
+            <ItemsControl ItemsSource="{Binding VisibleGameRows}" Margin="-8,-8,8,16"
+                          IsVisible="{Binding !HasNoVisibleGames}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <VirtualizingStackPanel />

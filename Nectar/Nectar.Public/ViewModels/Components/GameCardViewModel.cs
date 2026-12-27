@@ -91,7 +91,7 @@ public partial class GameCardViewModel : ObservableObject
             if (HasAchievements && UnlockedAchievementCount == TotalAchievementCount)
                 return GameStatus.Completed;
 
-            return PlaytimeInMinutes > 0 ? GameStatus.InProgress : GameStatus.NotStarted;
+            return UnlockedAchievementCount > 0 ? GameStatus.InProgress : GameStatus.NotStarted;
         }
     }
 

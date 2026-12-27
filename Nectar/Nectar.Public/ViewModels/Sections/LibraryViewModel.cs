@@ -1,5 +1,6 @@
 ﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -78,7 +79,6 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
         _refreshTimer.Tick += (_, _) =>
         {
             _refreshTimer.Stop();
-            UpdateTabCounts();
             ApplyFilters();
         };
 
@@ -130,6 +130,9 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
         new("Completed", GameStatus.Completed),
         new("Not started", GameStatus.NotStarted)
     ];
+
+    /// <summary>Where the game list was scrolled to; the view is built anew on every visit and scrolls back here.</summary>
+    public Vector ScrollOffset { get; set; }
 
     public IReadOnlyList<LibrarySortOption> SortOptions => AvailableSortOptions;
     public ObservableCollection<GameCardRowViewModel> VisibleGameRows { get; } = [];
@@ -250,7 +253,6 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             }
 
             _refreshTimer.Stop();
-            UpdateTabCounts();
             ApplyFilters();
         }
         catch (Exception exception)
@@ -316,19 +318,23 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             _refreshTimer.Start();
     }
 
-    private void UpdateTabCounts()
+    // Each tab shows how many games it would list with the current search, tag and filter.
+    private void UpdateTabCounts(List<GameCardViewModel> matchingGames)
     {
         foreach (LibraryTabViewModel tab in Tabs)
         {
             tab.Count = tab.Status is null
-                ? _allGames.Count
-                : _allGames.Count(game => game.Status == tab.Status);
+                ? matchingGames.Count
+                : matchingGames.Count(game => game.Status == tab.Status);
         }
     }
 
     private void ApplyFilters()
     {
-        List<GameCardViewModel> filteredGames = SortGames(_allGames.Where(MatchesFilters)).ToList();
+        List<GameCardViewModel> matchingGames = _allGames.Where(MatchesFilters).ToList();
+        UpdateTabCounts(matchingGames);
+
+        List<GameCardViewModel> filteredGames = SortGames(matchingGames.Where(IsOnActiveTab)).ToList();
 
         if (filteredGames.SequenceEqual(_visibleGames))
             return;
@@ -359,11 +365,12 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
         }
     }
 
+    private bool IsOnActiveTab(GameCardViewModel game) =>
+        ActiveTab?.Status is not { } status || game.Status == status;
+
+    // Everything but the tab, which only picks from these games.
     private bool MatchesFilters(GameCardViewModel game)
     {
-        if (ActiveTab?.Status is { } status && game.Status != status)
-            return false;
-
         if (!string.IsNullOrWhiteSpace(SearchText) &&
             !game.Title.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
             return false;

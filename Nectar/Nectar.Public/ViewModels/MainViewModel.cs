@@ -70,7 +70,7 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
         };
         _bingoBoardNavigationItem = new NavigationItem
         {
-            Title = "Bingo board",
+            Title = "Bingo",
             Icon = AppIcons.BingoBoard,
             TargetPageType = typeof(BingoViewModel)
         };
