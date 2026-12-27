@@ -237,7 +237,7 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
             .SelectMany(game => achievementsByGame[game.AppId].Achievements
                 .Select((achievement, index) => new WordHuntAchievementViewModel(
                     game.Title,
-                    game.PlaytimeInMinutes == 0,
+                    game.PlaytimeInMinutes > 0,
                     new AchievementViewModel(achievement, index))))
             .OrderBy(item => item.IsUnlocked)
             .ThenBy(item => !HasAlphabeticCharacter(item.Achievement.Name))
@@ -284,7 +284,7 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
             _allAchievements.Where(item => item.IsUnlocked == showObtained);
 
         if (HideUnplayedGames)
-            achievements = achievements.Where(item => !item.IsUnplayed);
+            achievements = achievements.Where(item => item.IsPlayed);
 
         if (showObtained)
         {
