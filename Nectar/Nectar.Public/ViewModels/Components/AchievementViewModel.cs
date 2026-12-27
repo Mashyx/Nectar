@@ -35,5 +35,5 @@ public class AchievementViewModel
         $"{GlobalUnlockPercentage.ToString("0.0", CultureInfo.InvariantCulture)}% of players";
 
     public string StatusText => IsUnlocked ? "Unlocked" : "Locked";
-    public string StatusDetails => IsUnlocked ? "Earned on Steam" : "Not yet unlocked";
+    public string StatusDetails => IsUnlocked ? UnlockedAt?.ToString("dd-MM-yyyy") : "Not yet unlocked";
 }

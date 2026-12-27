@@ -45,6 +45,9 @@ public interface ISteamApi
 
     /// <summary>Returns the last cached achievements for a game, even when they have expired, or null when none are cached.</summary>
     public Task<GameAchievementSet?> GetCachedGameAchievements(uint appId);
+    /// <summary>Reads cached achievement sets for many games in one query, including expired sets.</summary>
+    public Task<IReadOnlyDictionary<uint, CachedValue<GameAchievementSet>>> GetManyCachedGameAchievements(
+        IReadOnlyCollection<uint> appIds);
 
     /// <summary>Returns the achievements for a game, fetching them from Steam when the cache is missing, expired or a refresh is forced.</summary>
     public Task<GameAchievementSet> GetGameAchievements(uint appId, bool forceRefresh = false);

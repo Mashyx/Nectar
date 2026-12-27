@@ -1,6 +1,7 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using Nectar.Public.Services;
 using Nectar.Public.ViewModels;
+using Nectar.Public.ViewModels.Sections;
 
 namespace Nectar.Public;
 
@@ -15,6 +16,7 @@ public static class UiStartupExtensions
         services.AddTransient<MainViewModel>();
         services.AddTransient<HomeViewModel>();
         services.AddTransient<BingoViewModel>();
+        services.AddTransient<WordHuntViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddSingleton<LibraryViewModel>();
         return services;
