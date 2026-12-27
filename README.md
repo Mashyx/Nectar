@@ -12,6 +12,10 @@ Nectar connects to your Steam account to bring your game library, achievement pr
 - Create 3x3, 4x4, or 5x5 bingo boards, or import boards shared by other players.
 - Set categories and rules for board tiles, assign games, and let Nectar check your progress. Share boards as files or share codes.
 
+## Download
+
+Get Nectar for Windows, Linux, or macOS from the [latest release](https://github.com/Mashyx/Nectar/releases/latest).
+
 ## Get started
 
 1. Launch Nectar and open **Settings**.
@@ -27,8 +31,6 @@ Use the app's **Sync** action to refresh your library from Steam. Your API key a
 Create a board and set a category and (optionally) a rule for each tile. Assign a game from your library to a tile. Nectar checks supported rules and tracks the game's achievements and playtime automatically. A tile is complete when its game meets the rule, all achievements are unlocked, and at least three hours have been played. Custom rules are for your own reference and can't be verified by Nectar.
 
 ## Run from source
-
-A downloadable build is not available yet. We plan to publish one once development is complete. For now, you can run Nectar from source.
 
 You need the **.NET 10 SDK**.
 

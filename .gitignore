@@ -58,3 +58,7 @@ nunit-*.xml
 
 *.idea
 Nectar/Nectar.Application/appsettings.json
+
+# Installer build output
+publish/
+dist/
