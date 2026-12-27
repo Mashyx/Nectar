@@ -660,7 +660,11 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         if (save.FindCell(cell.CellId) is not { } saveCell)
             return;
 
-        cell.ShowProgress(saveCell, isChecking: true);
+        // A cell checked before keeps showing that outcome while it is checked again, so its border does not
+        // disappear and come back. "Checking..." is for a first check and for one the player asked for.
+        if (saveCell.Result is null || refreshAchievements)
+            cell.ShowProgress(saveCell, isChecking: true);
+
         await _boardService.CheckCellAsync(save, cell.CellId, refreshAchievements);
 
         // The game may have been changed or removed while its rule was checked; show what the save holds now.

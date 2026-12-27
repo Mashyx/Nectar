@@ -27,12 +27,19 @@ public partial class GameCardViewModel : ObservableObject
     [ObservableProperty]
     private Bitmap? _image;
 
+    // The genres the store shows on a game page; the store lists them among the game's tags.
+    private static readonly HashSet<string> GenreNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Action", "Adventure", "Casual", "Indie", "Massively Multiplayer", "Racing", "RPG",
+        "Simulation", "Sports", "Strategy", "Free to Play", "Early Access"
+    };
+
     // Steam lists labels such as "Indie" next to real genres; the card shows a real genre when there is one.
     private static readonly string[] LabelsThatAreNotGenres = ["Indie", "Free To Play", "Early Access"];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PrimaryGenre), nameof(Details))]
-    private IReadOnlyList<string> _genres = [];
+    [NotifyPropertyChangedFor(nameof(Genres), nameof(PrimaryGenre), nameof(Details))]
+    private IReadOnlyList<string> _tags = [];
 
     public GameCardViewModel(Game game, SteamIconCacheService iconCacheService, ISteamApi steamApi)
     {
@@ -54,6 +61,8 @@ public partial class GameCardViewModel : ObservableObject
 
     public string PlaytimeHours => (PlaytimeInMinutes / 60.0).ToString("0.#", CultureInfo.InvariantCulture);
     public string PlaytimeText => $"{PlaytimeHours} h played";
+
+    public IReadOnlyList<string> Genres => Tags.Where(GenreNames.Contains).ToList();
 
     public string PrimaryGenre =>
         Genres.FirstOrDefault(genre => !LabelsThatAreNotGenres.Contains(genre)) ?? Genres.FirstOrDefault() ?? string.Empty;
@@ -133,12 +142,12 @@ public partial class GameCardViewModel : ObservableObject
         if (data.UnlockedAchievements is not null && data.TotalAchievements is not null)
             SetAchievementCounts(data.UnlockedAchievements.Value, data.TotalAchievements.Value);
 
-        if (data.Genres is not null)
-            SetGenres(data.Genres.Value);
+        if (data.Tags is not null)
+            SetTags(data.Tags.Value);
     }
 
     /// <summary>
-    /// Loads the achievement counts and genres, which tabs, filters and sorting depend on. With cached data given,
+    /// Loads the achievement counts and tags, which tabs, filters and sorting depend on. With cached data given,
     /// fresh values are kept as they are and expired ones are fetched from Steam directly; without it, the cache
     /// decides. A load that is still running is reused.
     /// </summary>
@@ -156,16 +165,26 @@ public partial class GameCardViewModel : ObservableObject
         try
         {
             uint appId = Game.AppId;
+
+            // Without this, the cache would hand back expired values and refresh them where this card cannot see it.
+            if (cached is null)
+            {
+                cached = (await _steamApi.GetCachedGameData([appId])).GetValueOrDefault(appId);
+                if (cached is not null)
+                    ApplyCachedData(cached);
+            }
+
             Task<int> unlockedCount = LoadValue(cached?.UnlockedAchievements,
                 forceRefresh => _steamApi.GetUserAchievementsForGame(appId, forceRefresh));
             Task<int> totalCount = LoadValue(cached?.TotalAchievements,
                 forceRefresh => _steamApi.GetTotalAchievementsForGame(appId, forceRefresh));
-            Task<List<string>> genres = LoadValue(cached?.Genres,
-                forceRefresh => _steamApi.GetGenresForGame(appId, forceRefresh));
+            // The store lookup fetches expired tags again by itself, so there is nothing to force.
+            Task<List<string>> tags = LoadValue(cached?.Tags,
+                _ => _steamApi.GetTagsForGame(appId));
 
             try
             {
-                await Task.WhenAll(unlockedCount, totalCount, genres);
+                await Task.WhenAll(unlockedCount, totalCount, tags);
             }
             catch (Exception exception)
             {
@@ -176,8 +195,8 @@ public partial class GameCardViewModel : ObservableObject
             if (unlockedCount.IsCompletedSuccessfully && totalCount.IsCompletedSuccessfully)
                 SetAchievementCounts(unlockedCount.Result, totalCount.Result);
 
-            if (genres.IsCompletedSuccessfully)
-                SetGenres(genres.Result);
+            if (tags.IsCompletedSuccessfully)
+                SetTags(tags.Result);
         }
         finally
         {
@@ -192,10 +211,10 @@ public partial class GameCardViewModel : ObservableObject
             ? Task.FromResult(cached.Value)
             : fetch(cached is not null);
 
-    private void SetGenres(IReadOnlyList<string> genres)
+    private void SetTags(IReadOnlyList<string> tags)
     {
-        if (!genres.SequenceEqual(Genres))
-            Genres = genres;
+        if (!tags.SequenceEqual(Tags))
+            Tags = tags;
     }
 
     public void SetAchievementCounts(int unlockedCount, int totalCount)

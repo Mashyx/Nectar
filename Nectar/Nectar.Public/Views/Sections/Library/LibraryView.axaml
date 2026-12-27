@@ -61,10 +61,24 @@
                 </TextBox.InnerLeftContent>
             </TextBox>
 
-            <ComboBox Grid.Column="1"
-                      Classes="toolbar-dropdown"
-                      ItemsSource="{Binding GenreOptions}"
-                      SelectedItem="{Binding SelectedGenre}" />
+            <AutoCompleteBox Grid.Column="1"
+                             Classes="tag-filter"
+                             PlaceholderText="All tags"
+                             AutomationProperties.Name="Filter by tag"
+                             ItemsSource="{Binding TagCatalog}"
+                             Text="{Binding TagText, Mode=TwoWay}"
+                             FilterMode="Contains"
+                             MinimumPrefixLength="0">
+                <AutoCompleteBox.InnerRightContent>
+                    <Button Theme="{StaticResource PlainButtonTheme}"
+                            Classes="clear-filter"
+                            AutomationProperties.Name="Clear tag filter"
+                            Command="{Binding ClearTagCommand}"
+                            IsVisible="{Binding HasTagText}">
+                        <PathIcon Data="{x:Static models:AppIcons.Close}" />
+                    </Button>
+                </AutoCompleteBox.InnerRightContent>
+            </AutoCompleteBox>
 
             <Button Grid.Column="2"
                     Theme="{StaticResource PlainButtonTheme}"

@@ -15,10 +15,13 @@ public interface ISteamApi
 
     /// <summary>Removes cached data that belongs to the current Steam account.</summary>
     public Task ClearAccountCache();
+
+    /// <summary>Makes all cached achievements and counts outdated, so they are fetched from Steam the next time they are needed.</summary>
+    public Task ExpireAchievementCache();
     public Task<List<Game>> GetUserLibrary(bool forceRefresh = false);
     public Task<int> GetUserAchievementsForGame(uint appId, bool forceRefresh = false);
     public Task<int> GetTotalAchievementsForGame(uint appId, bool forceRefresh = false);
-    public Task<List<string>> GetGenresForGame(uint appId, bool forceRefresh = false);
+    public Task<List<string>> GetTagsForGame(uint appId);
 
     /// <summary>Returns the names of all store tags Steam knows, sorted, cached for 30 days.</summary>
     public Task<IReadOnlyList<string>> GetAllStoreTags();
@@ -38,7 +41,7 @@ public interface ISteamApi
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Reads the cached achievement counts and genres of many games in a few queries, expired values included,
+    /// Reads the cached achievement counts and tags of many games in a few queries, expired values included,
     /// without asking Steam. Games with nothing cached are left out.
     /// </summary>
     public Task<IReadOnlyDictionary<uint, CachedGameData>> GetCachedGameData(IReadOnlyCollection<uint> appIds);

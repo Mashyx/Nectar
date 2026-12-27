@@ -15,8 +15,6 @@ namespace Nectar.Public.ViewModels;
 
 public partial class LibraryViewModel : ViewModelBase<LibraryView>
 {
-    private const string AllGenresOption = "All genres";
-
     private static readonly IReadOnlyList<LibrarySortOption> AvailableSortOptions =
     [
         new("Recently played", LibrarySortOrder.RecentlyPlayed),
@@ -38,8 +36,16 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     [ObservableProperty]
     private string _searchText = string.Empty;
 
+    // What is typed in the tag box; the filter only applies once it names a tag.
     [ObservableProperty]
-    private string? _selectedGenre = AllGenresOption;
+    [NotifyPropertyChangedFor(nameof(HasTagText))]
+    private string? _tagText = string.Empty;
+
+    // Every store tag Steam knows, offered in the tag box.
+    [ObservableProperty]
+    private IReadOnlyList<string> _tagCatalog = [];
+
+    private string? _selectedTag;
 
     [ObservableProperty]
     private LibrarySortOption _selectedSortOption = AvailableSortOptions[0];
@@ -84,7 +90,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     // True until the saved choices are read, so setting the defaults in the constructor does not overwrite them.
     private bool _isRestoringPreferences = true;
 
-    // The tab, genre, sort order and filter of the last visit.
+    // The tab, tag, sort order and filter of the last visit.
     private void RestorePreferences()
     {
         if (LibraryPreferences.Load() is not { } preferences)
@@ -99,12 +105,9 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             SelectedSortOption = AvailableSortOptions.FirstOrDefault(option => option.Title == preferences.Sort) ?? AvailableSortOptions[0];
             ShowOnlyGamesWithAchievements = preferences.OnlyWithAchievements;
 
-            if (!string.IsNullOrEmpty(preferences.Genre) && preferences.Genre != AllGenresOption)
-            {
-                // The genre list fills up while the games load; the chosen one has to be in it already.
-                AddGenreOption(preferences.Genre);
-                SelectedGenre = preferences.Genre;
-            }
+            // Set after the text: the catalog the text is matched against is not loaded yet.
+            TagText = preferences.Tag ?? string.Empty;
+            _selectedTag = preferences.Tag;
         }
         finally
         {
@@ -117,7 +120,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
         if (_isRestoringPreferences)
             return;
 
-        new LibraryPreferences(ActiveTab?.Title, SelectedGenre, SelectedSortOption.Title, ShowOnlyGamesWithAchievements).Save();
+        new LibraryPreferences(ActiveTab?.Title, _selectedTag, SelectedSortOption.Title, ShowOnlyGamesWithAchievements).Save();
     }
 
     public IReadOnlyList<LibraryTabViewModel> Tabs { get; } =
@@ -129,10 +132,10 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     ];
 
     public IReadOnlyList<LibrarySortOption> SortOptions => AvailableSortOptions;
-    public ObservableCollection<string> GenreOptions { get; } = [AllGenresOption];
     public ObservableCollection<GameCardRowViewModel> VisibleGameRows { get; } = [];
 
     public bool HasActiveFilters => ShowOnlyGamesWithAchievements;
+    public bool HasTagText => !string.IsNullOrEmpty(TagText);
     public bool HasNoVisibleGames => !IsLoading && _visibleGames.Count == 0;
 
     [RelayCommand]
@@ -155,10 +158,34 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilters();
-    partial void OnSelectedGenreChanged(string? value)
+
+    partial void OnTagTextChanged(string? value)
     {
+        string? tag = TagCatalog.FirstOrDefault(known => string.Equals(known, value?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (tag == _selectedTag)
+            return;
+
+        _selectedTag = tag;
         ApplyFilters();
         SavePreferences();
+    }
+
+    [RelayCommand]
+    private void ClearTag() => TagText = string.Empty;
+
+    private async Task LoadTagCatalogAsync()
+    {
+        if (TagCatalog.Count > 0)
+            return;
+
+        try
+        {
+            TagCatalog = await _steamApi.GetAllStoreTags();
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception);
+        }
     }
 
     partial void OnSelectedSortOptionChanged(LibrarySortOption value)
@@ -179,7 +206,11 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     /// session, so a visit after a sync, an account change or an hour of playing must still show current data.
     /// Cards that are already there are kept; only what changed is updated.
     /// </summary>
-    public void Reload() => _ = LoadGamesAsync();
+    public void Reload()
+    {
+        _ = LoadTagCatalogAsync();
+        _ = LoadGamesAsync();
+    }
 
     private async Task LoadGamesAsync()
     {
@@ -272,15 +303,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
 
         switch (eventArguments.PropertyName)
         {
-            case nameof(GameCardViewModel.Genres):
-                foreach (string genre in game.Genres)
-                {
-                    AddGenreOption(genre);
-                }
-
-                ScheduleRefresh();
-                break;
-
+            case nameof(GameCardViewModel.Tags):
             case nameof(GameCardViewModel.Status):
                 ScheduleRefresh();
                 break;
@@ -291,21 +314,6 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
     {
         if (!_refreshTimer.IsEnabled)
             _refreshTimer.Start();
-    }
-
-    private void AddGenreOption(string genre)
-    {
-        if (string.IsNullOrEmpty(genre) || GenreOptions.Contains(genre))
-            return;
-
-        int insertIndex = 1;
-        while (insertIndex < GenreOptions.Count &&
-               string.Compare(GenreOptions[insertIndex], genre, StringComparison.OrdinalIgnoreCase) < 0)
-        {
-            insertIndex++;
-        }
-
-        GenreOptions.Insert(insertIndex, genre);
     }
 
     private void UpdateTabCounts()
@@ -360,7 +368,7 @@ public partial class LibraryViewModel : ViewModelBase<LibraryView>
             !game.Title.Contains(SearchText.Trim(), StringComparison.OrdinalIgnoreCase))
             return false;
 
-        if (SelectedGenre is not null && SelectedGenre != AllGenresOption && !game.Genres.Contains(SelectedGenre))
+        if (_selectedTag is not null && !game.Tags.Contains(_selectedTag))
             return false;
 
         return !ShowOnlyGamesWithAchievements || game.HasAchievements;

@@ -137,12 +137,11 @@ public partial class GameDetailsViewModel : ViewModelBase<GameDetailsView>
                 ShowAchievements(cachedAchievements);
             }
 
-            bool cacheIsFresh = cachedAchievements is not null &&
-                                DateTimeOffset.UtcNow - cachedAchievements.SyncedAt < ISteamApi.GameAchievementsCacheDuration;
-
-            if (!cacheIsFresh)
+            // Fetches from Steam only when the cached set has expired, by age or by a sync.
+            GameAchievementSet achievements = await _steamApi.GetGameAchievements(Game.Game.AppId);
+            if (achievements.SyncedAt != cachedAchievements?.SyncedAt)
             {
-                ShowAchievements(await _steamApi.GetGameAchievements(Game.Game.AppId, forceRefresh: true));
+                ShowAchievements(achievements);
             }
         }
         catch (Exception exception)

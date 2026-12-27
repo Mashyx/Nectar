@@ -153,6 +153,12 @@ public class CacheService
         CancellationToken cancellationToken = default) =>
         _repository.DeleteByKeyPrefixesAsync(keyPrefixes, cancellationToken);
 
+    /// <summary>Marks values as outdated so they are fetched again, but keeps them to show until then.</summary>
+    public Task ExpireByKeyPrefixesAsync(
+        IReadOnlyCollection<string> keyPrefixes,
+        CancellationToken cancellationToken = default) =>
+        _repository.ExpireByKeyPrefixesAsync(keyPrefixes, cancellationToken);
+
     private async Task RefreshInBackgroundAsync<T>(
         string key,
         TimeSpan expiration,

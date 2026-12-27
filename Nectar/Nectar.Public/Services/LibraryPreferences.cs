@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace Nectar.Public.Services;
 
 /// <summary>What the player chose on the Library page, kept in a small file so it is the same next time.</summary>
-public sealed record LibraryPreferences(string? Tab, string? Genre, string? Sort, bool OnlyWithAchievements)
+public sealed record LibraryPreferences(string? Tab, string? Tag, string? Sort, bool OnlyWithAchievements)
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 

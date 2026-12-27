@@ -54,6 +54,25 @@ public class CacheRepository
         }
     }
 
+    public async Task ExpireByKeyPrefixesAsync(
+        IReadOnlyCollection<string> keyPrefixes,
+        CancellationToken cancellationToken = default)
+    {
+        await using var db = await _contextFactory
+            .CreateDbContextAsync(cancellationToken);
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+
+        foreach (string keyPrefix in keyPrefixes)
+        {
+            await db.CacheEntries
+                .Where(entry => entry.Key.StartsWith(keyPrefix))
+                .ExecuteUpdateAsync(
+                    setters => setters.SetProperty(entry => entry.ExpiresAt, now),
+                    cancellationToken);
+        }
+    }
+
     public async Task SaveAsync(
         string key,
         string jsonData,

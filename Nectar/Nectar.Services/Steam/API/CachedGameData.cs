@@ -4,11 +4,11 @@ namespace Nectar.Services.Steam.API;
 public sealed record CachedGameData(
     CachedValue<int>? UnlockedAchievements,
     CachedValue<int>? TotalAchievements,
-    CachedValue<List<string>>? Genres)
+    CachedValue<List<string>>? Tags)
 {
     /// <summary>True when every value is cached and none has expired, so nothing needs to be fetched.</summary>
     public bool IsFresh =>
         UnlockedAchievements is { IsFresh: true } &&
         TotalAchievements is { IsFresh: true } &&
-        Genres is { IsFresh: true };
+        Tags is { IsFresh: true };
 }

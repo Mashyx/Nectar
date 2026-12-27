@@ -1,4 +1,5 @@
 ﻿using System.Collections.Concurrent;
+using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Nectar.Domain.Models;
@@ -21,12 +22,6 @@ public class SteamApiService : ISteamApi
     private const int StoreItemBatchSize = 50;
     private const string StoreAssetsBaseUrl = "https://shared.akamai.steamstatic.com/store_item_assets/";
 
-    // The genres the store shows on a game page; the store service lists them among the game's tags.
-    private static readonly HashSet<string> GenreNames = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Action", "Adventure", "Casual", "Indie", "Massively Multiplayer", "Racing", "RPG",
-        "Simulation", "Sports", "Strategy", "Free to Play", "Early Access"
-    };
     private static readonly TimeSpan StoreItemExpiration = TimeSpan.FromDays(30);
 
     // Store data is asked for often while bingo rules check a whole library, so it is also kept in memory.
@@ -78,6 +73,9 @@ public class SteamApiService : ISteamApi
 
     public Task ClearAccountCache() =>
         _cacheService.RemoveByKeyPrefixesAsync(["user_library", "user_achievements_", "game_achievements_"]);
+
+    public Task ExpireAchievementCache() =>
+        _cacheService.ExpireByKeyPrefixesAsync(["user_achievements_", "total_achievements_", "game_achievements_"]);
 
     public async Task<PlayerSummaryModel> GetPlayerProfile()
     {
@@ -147,20 +145,21 @@ public class SteamApiService : ISteamApi
             _cacheService.GetManyCachedAsync<int>(appIds.Select(GetUserAchievementsCacheKey));
         Task<Dictionary<string, CachedValue<int>>> totalCounts =
             _cacheService.GetManyCachedAsync<int>(appIds.Select(GetTotalAchievementsCacheKey));
-        Task<Dictionary<string, CachedValue<List<string>>>> genres =
-            _cacheService.GetManyCachedAsync<List<string>>(appIds.Select(GetGenresCacheKey));
+        Task<Dictionary<string, CachedValue<StoreItem>>> storeItems =
+            _cacheService.GetManyCachedAsync<StoreItem>(appIds.Select(GetStoreItemCacheKey));
 
-        await Task.WhenAll(unlockedCounts, totalCounts, genres);
+        await Task.WhenAll(unlockedCounts, totalCounts, storeItems);
 
         Dictionary<uint, CachedGameData> data = new();
         foreach (uint appId in appIds)
         {
+            CachedValue<StoreItem>? storeItem = storeItems.Result.GetValueOrDefault(GetStoreItemCacheKey(appId));
             CachedGameData gameData = new(
                 unlockedCounts.Result.GetValueOrDefault(GetUserAchievementsCacheKey(appId)),
                 totalCounts.Result.GetValueOrDefault(GetTotalAchievementsCacheKey(appId)),
-                genres.Result.GetValueOrDefault(GetGenresCacheKey(appId)));
+                storeItem is null ? null : new CachedValue<List<string>>(storeItem.Value.Tags, storeItem.IsFresh));
 
-            if (gameData is not { UnlockedAchievements: null, TotalAchievements: null, Genres: null })
+            if (gameData is not { UnlockedAchievements: null, TotalAchievements: null, Tags: null })
                 data[appId] = gameData;
         }
 
@@ -169,7 +168,6 @@ public class SteamApiService : ISteamApi
 
     private static string GetUserAchievementsCacheKey(uint appId) => $"user_achievements_{appId}";
     private static string GetTotalAchievementsCacheKey(uint appId) => $"total_achievements_{appId}";
-    private static string GetGenresCacheKey(uint appId) => $"genres_{appId}";
 
     public async Task<int> GetTotalAchievementsForGame(
         uint appId,
@@ -211,25 +209,13 @@ public class SteamApiService : ISteamApi
 
     private async Task<int> FetchUserAchievementsFromSteam(uint appId)
     {
-        try
-        {
-            SteamUserStats userStats = GetInterfaceFactory()
-                .CreateSteamWebInterface<SteamUserStats>(_httpClient);
+        SteamUserStats userStats = GetInterfaceFactory()
+            .CreateSteamWebInterface<SteamUserStats>(_httpClient);
 
-            ISteamWebResponse<PlayerAchievementResultModel>? response =
-                await userStats.GetPlayerAchievementsAsync(
-                    appId,
-                    Settings.UserId);
+        IReadOnlyCollection<PlayerAchievementModel> achievements =
+            await FetchPlayerAchievementsOrEmpty(userStats, appId);
 
-            IReadOnlyCollection<PlayerAchievementModel>? achievements =
-                response?.Data?.Achievements;
-
-            return achievements?.Count(a => a.Achieved == 1) ?? 0;
-        }
-        catch
-        {
-            return 0;
-        }
+        return achievements.Count(a => a.Achieved == 1);
     }
 
     public Task<GameAchievementSet?> GetCachedGameAchievements(uint appId) =>
@@ -329,14 +315,16 @@ public class SteamApiService : ISteamApi
         SteamUserStats userStats,
         uint appId)
     {
-        // Steam answers with an error for games without stats, which simply means no unlocks.
+        // Steam answers with an error for games without stats (400) and for stats it does not share (403), which
+        // simply means no unlocks. Other errors are passed on, so the cache keeps the last known value.
         try
         {
             ISteamWebResponse<PlayerAchievementResultModel>? response =
                 await userStats.GetPlayerAchievementsAsync(appId, Settings.UserId);
             return response?.Data?.Achievements ?? [];
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (HttpRequestException exception)
+            when (exception.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden)
         {
             return [];
         }
@@ -358,27 +346,16 @@ public class SteamApiService : ISteamApi
         }
     }
 
-    public async Task<List<string>> GetGenresForGame(uint appId, bool forceRefresh = false)
+    public async Task<List<string>> GetTagsForGame(uint appId)
     {
         try
         {
-            return await _cacheService.GetOrFetchAsync(
-                key: GetGenresCacheKey(appId),
-                expiration: TimeSpan.FromDays(30),
-                forceRefresh: forceRefresh,
-                returnExpiredWhileRefreshing: true,
-                fetch: () => FetchGenres(appId));
+            return (await GetStoreItem(appId)).Tags;
         }
         catch (Exception exception) when (exception is HttpRequestException or JsonException)
         {
             return [];
         }
-    }
-
-    private async Task<List<string>> FetchGenres(uint appId)
-    {
-        StoreItem item = await GetStoreItem(appId);
-        return item.Tags.Where(GenreNames.Contains).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public async Task<string?> GetHeaderImageUrl(uint appId) =>

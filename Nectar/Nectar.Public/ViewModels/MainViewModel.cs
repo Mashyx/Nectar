@@ -196,9 +196,19 @@ public partial class MainViewModel : ViewModelBase<MainWindow>
             List<Game> games = await _steamApi.GetUserLibrary(forceRefresh: true);
             _libraryNavigationItem.Count = games.Count;
 
+            // The pages fetch the achievements again as they load them.
+            await _steamApi.ExpireAchievementCache();
+
             if (_activeNavigationItem is not null)
             {
+                object? shownPage = CurrentPage;
                 Navigate(_activeNavigationItem);
+
+                // The library page is kept for the whole session; when it is already showing, nothing else reloads it.
+                if (CurrentPage == shownPage && CurrentPage is LibraryViewModel library)
+                {
+                    library.Reload();
+                }
             }
         }
         catch (Exception exception)
