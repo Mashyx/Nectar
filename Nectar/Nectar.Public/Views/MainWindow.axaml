@@ -95,17 +95,19 @@
                             Margin="0,12"
                             Background="{StaticResource DividerBrush}" />
 
-                    <StackPanel Orientation="Horizontal" Spacing="12" Margin="6,0,0,0">
+                    <!-- A Grid, not a StackPanel: the name needs a limited width to wrap within the sidebar. -->
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" Margin="6,0,0,0">
                         <Border Classes="avatar">
                             <Image Source="{Binding ProfileAvatar}" Stretch="UniformToFill" />
                         </Border>
-                        <TextBlock Text="{Binding ProfileName}"
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding ProfileName}"
                                    FontSize="13"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
+                                   TextWrapping="Wrap" />
+                    </Grid>
                 </StackPanel>
             </Grid>
         </Border>
