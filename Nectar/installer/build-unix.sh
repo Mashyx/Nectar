@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-version=$(sed -n 's/^AppVersion=//p' installer/Nectar.iss | tr -d '\r')
+version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props)
 logo=Nectar.Public/Assets/nectar-logo.png   # 128x128
 
 publish() { # runtime

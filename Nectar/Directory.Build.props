@@ -1,0 +1,6 @@
+<Project>
+    <PropertyGroup>
+        <!-- The one place the version is set: the app shows it, and both installer builds take it from here. -->
+        <Version>1.0.1</Version>
+    </PropertyGroup>
+</Project>

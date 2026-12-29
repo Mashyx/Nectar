@@ -180,6 +180,16 @@
                     </Border>
                 </StackPanel>
             </Border>
+
+            <Border Classes="settings-section">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <TextBlock Classes="section-title" Text="Version" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="1"
+                               Classes="field-label"
+                               VerticalAlignment="Center"
+                               Text="{Binding AppVersion}" />
+                </Grid>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

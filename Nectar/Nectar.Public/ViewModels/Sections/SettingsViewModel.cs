@@ -67,6 +67,10 @@ public partial class SettingsViewModel : ViewModelBase<SettingsView>
 
     public bool IsConnected => ConnectedProfileName is not null;
 
+    /// <summary>The version of this build, as set in Directory.Build.props.</summary>
+    public string AppVersion { get; } =
+        typeof(SettingsViewModel).Assembly.GetName().Version?.ToString(3) ?? "unknown";
+
     /// <summary>An account is saved, so there is something to reset.</summary>
     public bool CanReset => _settingsStore.HasAccount;
 

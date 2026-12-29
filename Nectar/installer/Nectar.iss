@@ -2,12 +2,19 @@
 ;   dotnet publish .\Nectar.Application\Nectar.Application.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o .\publish\win-x64
 ;   ISCC.exe .\installer\Nectar.iss
 
+; The version comes from the published app, which gets it from Directory.Build.props.
+#define Major
+#define Minor
+#define Patch
+#define Build
+#expr GetVersionComponents(SourcePath + "..\publish\win-x64\Nectar.exe", Major, Minor, Patch, Build)
+
 [Setup]
 ; Never change AppId: Windows uses it to recognize an existing installation, so the installer updates it in place.
 ; "Nectar" is the id the first installer got by default.
 AppId=Nectar
 AppName=Nectar
-AppVersion=1.0.0
+AppVersion={#Major}.{#Minor}.{#Patch}
 DefaultDirName={autopf}\Nectar
 DefaultGroupName=Nectar
 UninstallDisplayIcon={app}\Nectar.exe
