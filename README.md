@@ -39,6 +39,43 @@ Open **Word Hunt** to browse unobtained achievements across your Steam library, 
 
 Select **Sync** in the app to refresh your Steam library, then check again. Achievements also require your Steam game details to be public.
 
+## Privacy policy
+
+Nectar runs entirely on your computer. It has no server of its own, no accounts, no analytics, and no advertising. The developers of Nectar do not receive your data.
+
+**What Nectar stores on your computer**
+
+- Your Steam Web API key and SteamID64. The key is stored as plain text, so do not share this folder.
+- A cache of your Steam data, such as your profile, game library, playtime, and achievements, and downloaded images.
+- Your bingo boards, their progress, any player name you enter for them, and your app preferences.
+
+This data is kept in the `Nectar` folder in your application-data folder:
+
+- Windows: `%LOCALAPPDATA%\Nectar`
+- macOS: `~/Library/Application Support/Nectar`
+- Linux: `~/.local/share/Nectar`
+
+**What Nectar sends over the internet**
+
+- Requests to the Steam Web API (`api.steampowered.com`), with your API key and SteamID64 where needed, to load your profile, library, achievements, and store information.
+- Requests to Steam's image servers to download avatars, game art, and achievement icons.
+
+As with any internet connection, those servers see your IP address. Valve handles these requests under the [Steam Privacy Policy](https://store.steampowered.com/privacy_agreement/).
+
+**Sharing**
+
+A bingo board file or share code contains the board itself (title, author, description, dates, tiles, and rules). It does not contain your API key, SteamID, or game progress. A board image you save shows what is on your board, and you decide who gets it.
+
+**Removing your data**
+
+Resetting your connected account in **Settings** removes your saved API key and SteamID and clears cached library and achievement data. Bingo boards, preferences, and downloaded images stay. To remove everything, close Nectar and delete the `Nectar` folder listed above. Uninstalling the app does not delete it. You can revoke your API key on [Steam's API key page](https://steamcommunity.com/dev/apikey).
+
+**Questions**
+
+Ask in an [issue on GitHub](https://github.com/Mashyx/Nectar/issues).
+
+Nectar is not affiliated with or endorsed by Valve or Steam.
+
 ## Run from source
 
 You need the **.NET 10 SDK**.
