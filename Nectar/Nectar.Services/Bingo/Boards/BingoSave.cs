@@ -68,6 +68,12 @@ public sealed class BingoSaveCell
     public required BingoSaveGame Game { get; init; }
     public required DateTimeOffset AssignedAt { get; init; }
 
+    /// <summary>The player chose to let this game count even when it has none of the tags of the cell's tag rule.</summary>
+    public bool AllowsOtherTags { get; set; }
+
+    /// <summary>The game did not have the rule's tags at the last check, and counts because the player allowed that.</summary>
+    public bool TagsOverridden { get; set; }
+
     /// <summary>
     /// The last outcome of the cell's rule (<see cref="BingoRuleResult.NoRule"/> for a cell without one), kept so
     /// the board shows at once; cells are checked again later. Null: not checked yet.

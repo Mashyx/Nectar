@@ -143,6 +143,11 @@ public sealed class BingoBoardService
         BingoRuleResult result = await _ruleEngine.CheckAsync(
             rule, game, save.BingoStartedAt, save.PlayerName, cancellationToken);
 
+        // Store tags are added by users and can miss, so a tag rule, and only that rule, can be overruled.
+        cell.TagsOverridden = result == BingoRuleResult.NotCompleted && rule is TagRule && cell.AllowsOtherTags;
+        if (cell.TagsOverridden)
+            result = BingoRuleResult.Completed;
+
         if (result is BingoRuleResult.Completed or BingoRuleResult.NoRule)
         {
             try

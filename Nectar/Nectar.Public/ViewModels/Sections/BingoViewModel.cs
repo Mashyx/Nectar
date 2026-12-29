@@ -44,16 +44,19 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     [ObservableProperty] private int _size;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying), nameof(ShowCellPanel))]
+    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying), nameof(ShowCellPanel), nameof(CanIncludeOtherTags))]
     private bool _isEditing;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying), nameof(ShowCellPanel))]
+    [NotifyPropertyChangedFor(nameof(HasBoard), nameof(IsOverview), nameof(HasNoBoards), nameof(CanExport), nameof(IsPlaying), nameof(ShowCellPanel), nameof(CanIncludeOtherTags))]
     private bool _hasSave;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelectedCell), nameof(ShowCellPanel))]
+    [NotifyPropertyChangedFor(nameof(HasSelectedCell), nameof(ShowCellPanel), nameof(CanIncludeOtherTags))]
     private BingoCellViewModel? _selectedCell;
+
+    // Offered for a tag rule only: also list the games without its tags.
+    [ObservableProperty] private bool _includeOtherTags;
 
     // The game picker for the selected cell. A cell is first selected, which shows its details beside the board;
     // the picker is a separate step, opened with "Replace game" (or straight away while a board is being made).
@@ -129,6 +132,9 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     /// <summary>The details of the selected cell are shown beside the board while no picker is open.</summary>
     public bool ShowCellPanel => IsPlaying && SelectedCell is not null && !IsPickerOpen;
     public bool HasStatusMessage => !string.IsNullOrEmpty(StatusMessage);
+    public bool CanIncludeOtherTags => IsPlaying && SelectedCell?.Rule is TagRule;
+
+    partial void OnIncludeOtherTagsChanged(bool value) => UpdateGameSearchResults();
 
     partial void OnSelectedCellChanged(BingoCellViewModel? oldValue, BingoCellViewModel? newValue)
     {
@@ -153,6 +159,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
     {
         GameSearchText = string.Empty;
         GamePickerError = null;
+        IncludeOtherTags = false;
         UpdateGameSearchResults();
 
         if (IsPickerOpen && SelectedCell is { } cell && IsPlaying && NeedsMatching(cell))
@@ -588,6 +595,7 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
         }
 
         BingoSaveCell saveCell = save.AssignGame(cell.CellId, game.AppId, game.Title);
+        saveCell.AllowsOtherTags = IncludeOtherTags && cell.Rule is TagRule;
         cell.ShowProgress(saveCell, isChecking: true);
         cell.PlaytimeInMinutes = game.PlaytimeInMinutes;
         GameSearchText = string.Empty;
@@ -864,7 +872,8 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
 
     private IReadOnlyList<Game> GetRuleMatchingGames()
     {
-        if (SelectedCell is not { } cell || !IsPlaying || !NeedsMatching(cell) || GamePickerError is not null)
+        if (SelectedCell is not { } cell || !IsPlaying || !NeedsMatching(cell) || GamePickerError is not null
+            || (IncludeOtherTags && CanIncludeOtherTags))
             return _unfinishedGames;
 
         return _matchingGames.TryGetValue(cell.CellId, out IReadOnlyList<Game>? matches) ? matches : [];
@@ -886,6 +895,8 @@ public partial class BingoViewModel : ViewModelBase<BingoView>
                 : $"{pickableCount} games with achievements left to unlock.";
         else if (GamePickerError is not null)
             GamePickerMessage = GamePickerError;
+        else if (IncludeOtherTags && CanIncludeOtherTags)
+            GamePickerMessage = "All your unfinished games are shown. The one you pick counts, even without these tags.";
         else if (IsFindingGames)
             GamePickerMessage = "Finding the games that meet this rule…";
         else if (pickableCount == 0)

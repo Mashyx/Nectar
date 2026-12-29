@@ -163,7 +163,12 @@
                                  Text="{Binding GameSearchText}"
                                  PlaceholderText="Search your unfinished games..." />
 
-                        <!-- Only unfinished games that meet the rule are offered; the player can still see every unfinished game. -->
+                        <!-- Only unfinished games that meet the rule are offered; a tag rule can be overruled. -->
+                        <Panel IsVisible="{Binding SelectedCell.CanPickGame, FallbackValue=False}">
+                            <CheckBox Content="Also show games without these tags"
+                                      IsChecked="{Binding IncludeOtherTags}"
+                                      IsVisible="{Binding CanIncludeOtherTags}" />
+                        </Panel>
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" IsVisible="{Binding HasGamePickerMessage}">
                             <TextBlock Classes="field-description"
                                        TextWrapping="Wrap"

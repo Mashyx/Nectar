@@ -69,6 +69,7 @@ public partial class BingoCellViewModel : ObservableObject
     private int _unlockedAchievements;
     private int _totalAchievements;
     private int _checkedPlaytimeInMinutes;
+    private bool _tagsOverridden;
 
     // Set by the board page: the tile whose details are shown beside the board.
     [ObservableProperty]
@@ -169,7 +170,9 @@ public partial class BingoCellViewModel : ObservableObject
     public bool IsNotCompleted => Status == BingoCellStatus.NotCompleted;
     public bool HasStatus => Status != BingoCellStatus.Empty;
 
-    public string StatusText => Status switch
+    public string StatusText => _tagsOverridden ? $"{ProgressText} (counted without the tags)" : ProgressText;
+
+    private string ProgressText => Status switch
     {
         BingoCellStatus.Checking => "Checking...",
         BingoCellStatus.Completed => "100% complete",
@@ -210,6 +213,7 @@ public partial class BingoCellViewModel : ObservableObject
         _unlockedAchievements = saveCell?.UnlockedAchievements ?? 0;
         _totalAchievements = saveCell?.TotalAchievements ?? 0;
         _checkedPlaytimeInMinutes = saveCell?.PlaytimeInMinutes ?? 0;
+        _tagsOverridden = saveCell?.TagsOverridden ?? false;
 
         Status = saveCell switch
         {
