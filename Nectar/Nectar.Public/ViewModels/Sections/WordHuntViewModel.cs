@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nectar.Domain.Models;
+using Nectar.Public.Models;
 using Nectar.Public.ViewModels.Components;
 using Nectar.Public.Views.Sections.WordHunt;
 using Nectar.Services;
@@ -12,6 +13,12 @@ namespace Nectar.Public.ViewModels.Sections;
 public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
 {
     private static readonly SemaphoreSlim AchievementLoadLimiter = new(4);
+    private static readonly IReadOnlyList<AchievementSortOption> AvailableSortOptions =
+    [
+        new("Name", AchievementSortOrder.Default),
+        new("Rarest first", AchievementSortOrder.RarestFirst),
+        new("Most common first", AchievementSortOrder.MostCommonFirst)
+    ];
 
     private readonly ISteamApi _steamApi;
     private List<WordHuntAchievementViewModel> _allAchievements = [];
@@ -29,6 +36,9 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
 
     [ObservableProperty]
     private AchievementTabViewModel? _activeTab;
+
+    [ObservableProperty]
+    private AchievementSortOption _selectedSortOption = AvailableSortOptions[0];
 
     [ObservableProperty]
     private WordHuntWeekViewModel? _selectedWeek;
@@ -67,6 +77,8 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
 
     public ObservableCollection<WordHuntLetterFilterViewModel> LetterFilters { get; } = CreateLetterFilters();
 
+    public IReadOnlyList<AchievementSortOption> SortOptions => AvailableSortOptions;
+
     public bool HasVisibleAchievements => VisibleAchievements.Count > 0;
 
     public bool HasWordToCheck => WordToCheck.Any(char.IsLetter);
@@ -92,6 +104,7 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         !IsLoading && ErrorText is null && VisibleAchievements.Count == 0;
 
     partial void OnSearchTextChanged(string value) => ApplyFilters();
+    partial void OnSelectedSortOptionChanged(AchievementSortOption value) => ApplyFilters();
     partial void OnHideUnplayedGamesChanged(bool value) => ApplyFilters();
     partial void OnSelectedWeekChanged(WordHuntWeekViewModel? value)
     {
@@ -278,7 +291,10 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         }
 
         VisibleAchievements.Clear();
-        foreach (WordHuntAchievementViewModel achievement in achievements)
+        IEnumerable<WordHuntAchievementViewModel> visibleAchievements = showObtained
+            ? achievements
+            : SortUnobtainedAchievements(achievements);
+        foreach (WordHuntAchievementViewModel achievement in visibleAchievements)
         {
             VisibleAchievements.Add(achievement);
         }
@@ -288,6 +304,23 @@ public partial class WordHuntViewModel : ViewModelBase<WordHuntView>
         OnPropertyChanged(nameof(IsWaitingForFirstResults));
         OnPropertyChanged(nameof(EmptyText));
     }
+
+    private IEnumerable<WordHuntAchievementViewModel> SortUnobtainedAchievements(
+        IEnumerable<WordHuntAchievementViewModel> achievements) =>
+        SelectedSortOption.Order switch
+        {
+            AchievementSortOrder.RarestFirst => achievements
+                .OrderBy(item => item.Achievement.GlobalUnlockPercentage)
+                .ThenBy(item => !HasAlphabeticCharacter(item.Achievement.Name))
+                .ThenBy(item => GetAlphabeticalSortKey(item.Achievement.Name), StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(item => item.GameTitle, StringComparer.CurrentCultureIgnoreCase),
+            AchievementSortOrder.MostCommonFirst => achievements
+                .OrderByDescending(item => item.Achievement.GlobalUnlockPercentage)
+                .ThenBy(item => !HasAlphabeticCharacter(item.Achievement.Name))
+                .ThenBy(item => GetAlphabeticalSortKey(item.Achievement.Name), StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(item => item.GameTitle, StringComparer.CurrentCultureIgnoreCase),
+            _ => achievements
+        };
 
     private void UpdateWordLetters()
     {

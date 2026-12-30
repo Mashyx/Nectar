@@ -48,31 +48,28 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto"
-                              VerticalScrollBarVisibility="Disabled"
-                              IsVisible="{Binding !IsShowingObtained}">
-                    <ItemsControl ItemsSource="{Binding LetterFilters}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="components:WordHuntLetterFilterViewModel">
-                                <Button Theme="{StaticResource PlainButtonTheme}"
-                                        Classes="word-hunt-letter"
-                                        Classes.active="{Binding IsActive}"
-                                        Margin="0,0,3,0"
-                                        Command="{Binding $parent[UserControl].((viewModels:WordHuntViewModel)DataContext).SelectLetterFilterCommand}"
-                                        CommandParameter="{Binding}">
-                                    <TextBlock Text="{Binding Title}" />
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
+            <ItemsControl ItemsSource="{Binding LetterFilters}"
+                          IsVisible="{Binding !IsShowingObtained}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="components:WordHuntLetterFilterViewModel">
+                        <Button Theme="{StaticResource PlainButtonTheme}"
+                                Classes="word-hunt-letter"
+                                Classes.active="{Binding IsActive}"
+                                Margin="0,0,3,0"
+                                Command="{Binding $parent[UserControl].((viewModels:WordHuntViewModel)DataContext).SelectLetterFilterCommand}"
+                                CommandParameter="{Binding}">
+                            <TextBlock Text="{Binding Title}" />
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
 
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <ComboBox Grid.Column="0"
                           MinWidth="220"
                           HorizontalAlignment="Left"
@@ -81,6 +78,19 @@
                           IsVisible="{Binding IsShowingObtained}">
                     <ComboBox.ItemTemplate>
                         <DataTemplate DataType="components:WordHuntWeekViewModel">
+                            <TextBlock Text="{Binding Title}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+
+                <ComboBox Grid.Column="0"
+                          Classes="toolbar-dropdown"
+                          MinWidth="160"
+                          ItemsSource="{Binding SortOptions}"
+                          SelectedItem="{Binding SelectedSortOption}"
+                          IsVisible="{Binding !IsShowingObtained}">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate DataType="models:AchievementSortOption">
                             <TextBlock Text="{Binding Title}" />
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
